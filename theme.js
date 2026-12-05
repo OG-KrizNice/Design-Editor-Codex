@@ -50,6 +50,12 @@
     }
   }
 
+  function pairedPreset(name, darkColors, darkGradient, lightColors, lightGradient) {
+    const theme = preset(name, "dark", darkColors, darkGradient);
+    setPresetPalette(theme, "light", lightColors, lightGradient);
+    return theme;
+  }
+
   function createPresets() {
     const radwetter = preset("Radwetter", "system");
     setPresetPalette(radwetter, "light", {
@@ -70,41 +76,51 @@
       background: "#131713", surface: "#1e231d", raised: "#232a22", line: "#8a9984",
       primary: "#cbf975", onPrimary: "#20221d", text: "#e9eee4", muted: "#bac6b5", focus: "#b8ccb4", error: "#ffb4ab"
     });
-    const weltblick = preset("Weltblick Android", "system");
+    // Weltblick's Web and Android builds share the same app-theme.mjs defaults.
+    const weltblick = preset("Weltblick", "system");
     setPresetPalette(weltblick, "light", {
-      background: "#fffcf8", surface: "#fffcf8", raised: "#f0dfdf", line: "#e4d9d4", primary: "#a7192e",
-      text: "#241a19", muted: "#625b56", focus: "#961728", statusBar: "#f9f6f1", navigationBar: "#f9f6f1"
+      background: "#f7f5ef", surface: "#fffcf6", raised: "#edf0e7", line: "#d7dcd3", primary: "#225942",
+      text: "#122728", muted: "#4b6260", focus: "#397a62", error: "#8b2317",
+      statusBar: "#fffcf6", navigationBar: "#edf0e7"
     });
     setPresetPalette(weltblick, "dark", {
-      background: "#191516", surface: "#241d20", raised: "#42272f", line: "#4a383b", primary: "#9c273d",
-      text: "#f3e8e4", muted: "#c4b5b0", focus: "#ff9aa6", statusBar: "#191516", navigationBar: "#191516"
+      background: "#161b1b", surface: "#222929", raised: "#2b3636", line: "#475857", primary: "#a2dfb6",
+      onPrimary: "#172b20", text: "#f7f7f3", muted: "#bacbc9", focus: "#91e5b3", error: "#ffb2a1"
     });
     // Both Windows apps share these palettes. The map archive supplies its header gradients.
     return [
       preset("System", "system"),
       preset("Hell", "light", {}, ["#f8fbff", "#dceaff", "#d7f0eb", 55]),
       preset("Dunkel", "dark", {}, ["#18212e", "#1a2d50", "#243143", 50]),
-      preset("Kontrast", "dark", {
+      pairedPreset("Kontrast", {
         background: "#090717", surface: "#16122a", text: "#fff9eb", muted: "#e3d8fb", line: "#8873b3", raised: "#271f40"
-      }, ["#100c23", "#302053", "#20154a", 60]),
-      preset("GTA", "dark", {
+      }, ["#100c23", "#302053", "#20154a", 60], {
+        background: "#f9f6ff", surface: "#ffffff", raised: "#eee7fa", line: "#5c4086", primary: "#4b2382",
+        text: "#1a102a", muted: "#49395d", focus: "#321068", error: "#95152d"
+      }, ["#fffafd", "#e8d9fc", "#efe3ff", 56]),
+      pairedPreset("GTA", {
         background: "#160f27", surface: "#271937", text: "#fff0fb", muted: "#e8bddc",
         line: "#845486", raised: "#3a2450", primary: "#bf347e", focus: "#7ff5dc"
-      }, ["#32264b", "#5e2954", "#284650", 60]),
-      preset("Minecraft", "dark", {
+      }, ["#32264b", "#5e2954", "#284650", 60], {
+        background: "#f6edf7", surface: "#fff8fd", raised: "#eedeef", line: "#ac84a8", primary: "#96356f",
+        text: "#352139", muted: "#63435b", focus: "#006b62", error: "#99183e"
+      }, ["#ffe2ef", "#efd7fa", "#d8f1ec", 58]),
+      pairedPreset("Minecraft", {
         background: "#181e15", surface: "#263822", text: "#f3f5de", muted: "#c3d5a5",
         line: "#69825a", raised: "#3c4930", primary: "#4b732d", focus: "#f4e090"
-      }, ["#25351e", "#3e562b", "#3b2e20", 55]),
-      preset("Diablo", "dark", {
+      }, ["#25351e", "#3e562b", "#3b2e20", 55], {
+        background: "#eef3e4", surface: "#f9fbf3", raised: "#e2ead4", line: "#81916c", primary: "#3e6237",
+        text: "#243020", muted: "#4b5943", focus: "#3d602c", error: "#932b24"
+      }, ["#e9f4d8", "#d0e4b7", "#e9dbc0", 55]),
+      pairedPreset("Diablo", {
         background: "#170f0e", surface: "#2a1b18", text: "#f6e8cd", muted: "#d3b89f",
         line: "#795044", raised: "#3a2520", primary: "#9c3228", focus: "#f4bd6f"
-      }, ["#241412", "#59271e", "#321912", 60]),
+      }, ["#241412", "#59271e", "#321912", 60], {
+        background: "#f5e9d8", surface: "#fff7e9", raised: "#efddc5", line: "#a38367", primary: "#8f3129",
+        text: "#371f1a", muted: "#69453a", focus: "#8a4122", error: "#992c27"
+      }, ["#fff0d4", "#f0ccb4", "#edd8b6", 60]),
       preset("Headset-Wachhalter", "light", {
         background: "#f5f8f7", surface: "#f5f8f7", text: "#172b25", primary: "#1a684b"
-      }),
-      preset("Weltblick Web", "light", {
-        background: "#f7f5ef", surface: "#f7f5ef", text: "#122728", muted: "#4b6260",
-        line: "#d7dcd3", raised: "#e3ebe1", primary: "#122728", focus: "#85621c"
       }),
       radwetter, assistant, weltblick
     ];

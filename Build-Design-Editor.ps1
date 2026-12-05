@@ -17,9 +17,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Die mitgelieferten Themes konnten nicht geladen werden.' }
     [IO.File]::WriteAllText($temporary, $presets, [Text.UTF8Encoding]::new($false))
     $options = @('/nologo', '/optimize+', '/utf8output', '/codepage:65001',
-        '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll',
+        '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Net.Http.dll',
         "/resource:$temporary,presets.json", "/win32icon:$icon",
-        (Join-Path $source 'ThemeDocument.cs'), (Join-Path $source 'Program.cs'))
+        "/resource:$(Join-Path $source 'website-colors.js'),website-colors.js",
+        "/resource:$(Join-Path $source 'weltblick-presets-before-unification.json'),weltblick-presets-before-unification.json",
+        (Join-Path $source 'ThemeDocument.cs'), (Join-Path $source 'WebsiteImporter.cs'), (Join-Path $source 'Program.cs'))
     $application = Join-Path $out 'Design-Editor.exe'
     & $compiler '/target:winexe' "/out:$application" @options
     if ($LASTEXITCODE -ne 0) { throw 'Der Windows-Build ist fehlgeschlagen.' }

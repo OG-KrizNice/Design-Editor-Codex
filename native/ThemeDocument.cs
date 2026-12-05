@@ -41,6 +41,7 @@ namespace DesignEditor
             new Dictionary<string, Dictionary<string, Color>>(StringComparer.Ordinal);
         internal readonly Dictionary<string, HeaderGradient> Gradients =
             new Dictionary<string, HeaderGradient>(StringComparer.Ordinal);
+        private ThemeDocument original;
 
         internal static string ColorHex(Color color)
         {
@@ -100,7 +101,9 @@ namespace DesignEditor
 
         internal static ThemeDocument Read(string json, string palette, ThemeDocument defaults, string fallbackName)
         {
-            return ReadObject(Json.DeserializeObject(json), palette, defaults, fallbackName);
+            var theme = ReadObject(Json.DeserializeObject(json), palette, defaults, fallbackName);
+            theme.original = theme.Copy(theme.Name);
+            return theme;
         }
 
         private static ThemeDocument ReadObject(object value, string palette, ThemeDocument defaults, string fallbackName)
@@ -170,23 +173,50 @@ namespace DesignEditor
         internal ThemeDocument Copy(string name)
         {
             var clone = new ThemeDocument { Name = name, Mode = Mode };
-            foreach (var palette in Colors)
-                clone.Colors.Add(palette.Key, new Dictionary<string, Color>(palette.Value));
-            foreach (var pair in Gradients)
-            {
-                var gradient = new HeaderGradient { Angle = pair.Value.Angle };
-                gradient.Stops.AddRange(pair.Value.Stops.Select(stop => new GradientStop { Position = stop.Position, Color = stop.Color }));
-                clone.Gradients.Add(pair.Key, gradient);
-            }
+            foreach (string palette in Palettes) clone.CopyPalette(this, palette);
             return clone;
         }
 
-        internal static List<ThemeDocument> LoadPresets()
+        private void CopyPalette(ThemeDocument source, string palette)
         {
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("presets.json"))
+            Colors[palette] = new Dictionary<string, Color>(source.Colors[palette]);
+            CopyGradient(source, palette);
+        }
+
+        private void CopyGradient(ThemeDocument source, string palette)
+        {
+            HeaderGradient existing;
+            if (source.Gradients.TryGetValue(palette, out existing))
+            {
+                var gradient = new HeaderGradient { Angle = existing.Angle };
+                gradient.Stops.AddRange(existing.Stops.Select(stop => new GradientStop { Position = stop.Position, Color = stop.Color }));
+                Gradients[palette] = gradient;
+            }
+            else Gradients.Remove(palette);
+        }
+
+        internal ThemeDocument CreateCopy(string name)
+        {
+            var copy = Copy(name);
+            copy.original = copy.Copy(name);
+            return copy;
+        }
+
+        internal void ResetPalette(string palette)
+        {
+            if (original != null) CopyPalette(original, palette);
+        }
+
+        internal static List<ThemeDocument> LoadPresets(string resource = "presets.json")
+        {
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
             using (var reader = new StreamReader(stream, Encoding.UTF8))
                 return ((IList)Json.DeserializeObject(reader.ReadToEnd())).Cast<object>()
-                    .Select(item => ReadObject(item, null, null, "Theme")).ToList();
+                    .Select(item => {
+                        var theme = ReadObject(item, null, null, "Theme");
+                        theme.original = theme.Copy(theme.Name);
+                        return theme;
+                    }).ToList();
         }
 
         internal static List<ThemeDocument> ReadLibrary(string text, out int selected)
@@ -195,12 +225,106 @@ namespace DesignEditor
             var entries = Property(value, "entries") as IList;
             if (entries == null) throw new FormatException("Die Theme-Sammlung ist ungültig.");
             selected = Property(value, "selected") is int ? (int)value["selected"] : 0;
-            return entries.Cast<object>().Select(item => ReadObject(item, null, null, "Theme")).ToList();
+            Dictionary<string, ThemeDocument> legacyPresets = null;
+            var library = new List<ThemeDocument>(entries.Count);
+            foreach (object item in entries)
+            {
+                var theme = ReadObject(item, null, null, "Theme");
+                object savedOriginal = Property(Object(item), "reset");
+                if (savedOriginal != null)
+                {
+                    try { theme.original = ReadObject(savedOriginal, null, null, theme.Name); }
+                    catch (FormatException) { }
+                }
+                if (theme.original == null)
+                {
+                    // Older libraries stored only the edited palette. Recover named presets from the embedded originals.
+                    if (legacyPresets == null)
+                        legacyPresets = LoadPresets().ToDictionary(entry => entry.Name, StringComparer.OrdinalIgnoreCase);
+                    ThemeDocument preset;
+                    if (legacyPresets.TryGetValue(theme.Name, out preset))
+                    {
+                        theme.original = preset.Copy(theme.Name);
+                        legacyPresets.Remove(theme.Name);
+                    }
+                    else theme.original = theme.Copy(theme.Name);
+                }
+                library.Add(theme);
+            }
+            object revision = Property(value, "presetRevision");
+            if (!(revision is int) || (int)revision < 1)
+                UpgradeStoredPresets(library, ref selected);
+            return library;
+        }
+
+        private static bool SameGradient(ThemeDocument first, ThemeDocument second, string palette)
+        {
+            HeaderGradient left, right;
+            first.Gradients.TryGetValue(palette, out left);
+            second.Gradients.TryGetValue(palette, out right);
+            if (left == null || right == null) return left == right;
+            return left.Angle == right.Angle && left.Stops.Count == right.Stops.Count &&
+                left.Stops.Zip(right.Stops, (a, b) => a.Position == b.Position && a.Color.ToArgb() == b.Color.ToArgb())
+                    .All(equal => equal);
+        }
+
+        private void ApplyPresetChanges(ThemeDocument previous, ThemeDocument next, string palette)
+        {
+            foreach (string key in Keys)
+                if (Colors[palette][key].ToArgb() == previous.Colors[palette][key].ToArgb())
+                    Colors[palette][key] = next.Colors[palette][key];
+            if (SameGradient(this, previous, palette)) CopyGradient(next, palette);
+            original = next.Copy(Name);
+        }
+
+        private static void UpgradeStoredPresets(List<ThemeDocument> library, ref int selected)
+        {
+            var presets = LoadPresets().ToDictionary(preset => preset.Name);
+            foreach (string name in new[] { "Kontrast", "GTA", "Minecraft", "Diablo" })
+            {
+                var existing = library.FirstOrDefault(theme => theme.Name == name);
+                if (existing != null) existing.ApplyPresetChanges(presets["System"], presets[name], "light");
+            }
+
+            var web = library.FirstOrDefault(theme => theme.Name == "Weltblick Web");
+            var android = library.FirstOrDefault(theme => theme.Name == "Weltblick Android");
+            var unified = android ?? web;
+            if (unified == null) return;
+            var active = selected >= 0 && selected < library.Count ? library[selected] : null;
+            var former = LoadPresets("weltblick-presets-before-unification.json").ToDictionary(preset => preset.Name);
+            var previous = former[unified.Name];
+            var next = presets["Weltblick"];
+            unified.Name = next.Name;
+            foreach (string palette in Palettes) unified.ApplyPresetChanges(previous, next, palette);
+            if (unified.Mode == previous.Mode) unified.Mode = next.Mode;
+
+            if (web != null && android != null)
+            {
+                var oldWeb = former["Weltblick Web"];
+                bool edited = Palettes.Any(palette => !SameGradient(web, oldWeb, palette) ||
+                    Keys.Any(key => web.Colors[palette][key].ToArgb() != oldWeb.Colors[palette][key].ToArgb()));
+                if (edited) web.Name = "Weltblick – eigene Kopie";
+                else
+                {
+                    if (ReferenceEquals(active, web))
+                    {
+                        if (web.Mode != oldWeb.Mode) unified.Mode = web.Mode;
+                        active = unified;
+                    }
+                    library.Remove(web);
+                }
+            }
+            selected = active == null ? -1 : library.IndexOf(active);
         }
 
         internal static string WriteLibrary(List<ThemeDocument> entries, int selected)
         {
-            return Json.Serialize(new { selected = selected, entries = entries.Select(theme => theme.ToObject(null)).ToArray() });
+            var values = entries.Select(theme => {
+                var entry = theme.ToObject(null);
+                entry["reset"] = (theme.original ?? theme).ToObject(null);
+                return entry;
+            });
+            return Json.Serialize(new { presetRevision = 1, selected = selected, entries = values.ToArray() });
         }
 
         internal static void Save(string path, string content)

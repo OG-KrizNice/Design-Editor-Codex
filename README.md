@@ -16,6 +16,12 @@ Der Design-Editor ist eine portable Windows-App zum Erstellen und Verwalten geme
 
 Der Editor arbeitet lokal. Die Sammlung liegt unter `%LOCALAPPDATA%\Design-Editor\themes.json` und bleibt beim Austausch der EXE erhalten. Über **Updates prüfen** kannst du neue Releases auf GitHub abfragen.
 
+### Neu in 1.2.0
+
+- **Website importieren** erstellt aus den sichtbaren Farben einer Webseite ein bearbeitbares Theme. Der Editor prüft beide Darstellungsmodi der Seite mit installiertem Edge oder Chrome im Hintergrund.
+- Hexwerte wie `#A855F7` lassen sich direkt neben den Farbkacheln und bei Farbstopps eingeben. **Palette zurücksetzen** stellt die Originalfarben und den Verlauf der ausgewählten Theme-Palette wieder her.
+- Kontrast, GTA, Minecraft und Diablo haben eigene Hellpaletten. Die gemeinsame Vorlage **Weltblick** verwendet die Farbwerte von Weltblick Web und Android.
+
 ## English
 
 Design Editor is a portable Windows app for creating and managing shared themes. Each theme file contains a light palette, a dark palette, and a display mode. Apps that support the shared JSON format can import the same file.
@@ -27,6 +33,12 @@ Design Editor is a portable Windows app for creating and managing shared themes.
 5. Select **Theme exportieren** to save the JSON file and import it into a compatible app.
 
 The editor runs locally with a German interface. It stores the library in `%LOCALAPPDATA%\Design-Editor\themes.json`, so replacing the EXE preserves your themes. **Updates prüfen** checks GitHub for new releases.
+
+### New in 1.2.0
+
+- **Website importieren** creates an editable theme from a webpage's visible colors. The editor checks both display modes using an installed copy of Edge or Chrome in the background.
+- Enter hex colors such as `#A855F7` beside color swatches and at gradient stops. **Palette zurücksetzen** restores the original colors and gradient of the selected theme palette.
+- Kontrast, GTA, Minecraft, and Diablo have distinct light palettes. The shared **Weltblick** preset uses the same colors as Weltblick on the web and Android.
 
 ## Build und Format / Build and format
 

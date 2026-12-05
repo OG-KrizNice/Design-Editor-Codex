@@ -1,0 +1,80 @@
+[
+  {
+    "version": 1,
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#f7f5ef",
+        "surface": "#f7f5ef",
+        "raised": "#e3ebe1",
+        "line": "#d7dcd3",
+        "primary": "#122728",
+        "text": "#122728",
+        "muted": "#4b6260",
+        "focus": "#85621c",
+        "error": "#a61b35",
+        "onPrimary": "#ffffff",
+        "statusBar": "#f7f5ef",
+        "onStatusBar": "#122728",
+        "navigationBar": "#f7f5ef",
+        "onNavigationBar": "#122728"
+      },
+      "dark": {
+        "background": "#10151e",
+        "surface": "#18212e",
+        "raised": "#243143",
+        "line": "#526179",
+        "primary": "#2563eb",
+        "text": "#f1f5f9",
+        "muted": "#bac7d8",
+        "focus": "#fbbf24",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#18212e",
+        "onStatusBar": "#f1f5f9",
+        "navigationBar": "#18212e",
+        "onNavigationBar": "#f1f5f9"
+      }
+    },
+    "name": "Weltblick Web"
+  },
+  {
+    "version": 1,
+    "mode": "system",
+    "palettes": {
+      "light": {
+        "background": "#fffcf8",
+        "surface": "#fffcf8",
+        "raised": "#f0dfdf",
+        "line": "#e4d9d4",
+        "primary": "#a7192e",
+        "text": "#241a19",
+        "muted": "#625b56",
+        "focus": "#961728",
+        "error": "#a61b35",
+        "onPrimary": "#ffffff",
+        "statusBar": "#f9f6f1",
+        "onStatusBar": "#241a19",
+        "navigationBar": "#f9f6f1",
+        "onNavigationBar": "#241a19"
+      },
+      "dark": {
+        "background": "#191516",
+        "surface": "#241d20",
+        "raised": "#42272f",
+        "line": "#4a383b",
+        "primary": "#9c273d",
+        "text": "#f3e8e4",
+        "muted": "#c4b5b0",
+        "focus": "#ff9aa6",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#191516",
+        "onStatusBar": "#f3e8e4",
+        "navigationBar": "#191516",
+        "onNavigationBar": "#f3e8e4"
+      }
+    },
+    "name": "Weltblick Android"
+  }
+]

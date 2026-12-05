@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Design-Editor Farbtest</title>
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18323c">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f0ddca">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #faf0e6;
+      --ink: #27170e;
+      --primary: #824632;
+      --action-text: #ffffff;
+      --card: #fffaf3;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #111e27;
+        --ink: #f1f8fb;
+        --primary: #83bbc2;
+        --action-text: #122831;
+        --card: #192b36;
+      }
+    }
+    body { font: 16px system-ui; margin: 0; color: var(--ink); background: var(--paper); }
+    header { background: linear-gradient(90deg, #432d49, #744239 60%, #8c4a26); color: white; padding: 18px; }
+    main { padding: 24px; }
+    article { padding: 20px; background: var(--card); border: 1px solid #999878; }
+    .primary { color: var(--action-text); background: var(--primary); padding: 8px 18px; border: 0; }
+  </style>
+</head>
+<body>
+  <header>Test-Kopfzeile</header>
+  <main>
+    <h1>Test-Webseite</h1>
+    <article>
+      <p>Inhaltsfläche</p>
+      <button class="primary">Aktion</button>
+    </article>
+  </main>
+</body>
+</html>

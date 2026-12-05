@@ -62,3 +62,27 @@ test("Erhält gelöschte Vorlagen und eine aktive Auswahl über Neustarts", () =
   assert.deepEqual(restoreLibrary(JSON.stringify(state)), state);
   assert.deepEqual(restoreLibrary('{"entries":[],"selected":-1}'), { entries: [], selected: -1 });
 });
+
+test("Kontrast, GTA, Minecraft und Diablo haben eigene gut lesbare Hellpaletten", () => {
+  const presets = createPresets();
+  const colors = new Set();
+  for (const name of ["Kontrast", "GTA", "Minecraft", "Diablo"]) {
+    const theme = presets.find(item => item.name === name);
+    const light = theme.palettes.light;
+    assert.notEqual(light.background, createTheme().palettes.light.background, name);
+    assert.ok(contrast(light.text, light.surface) >= 4.5, name);
+    assert.ok(contrast(light.muted, light.surface) >= 4.5, name);
+    assert.ok(contrast(light.onPrimary, light.primary) >= 4.5, name);
+    assert.ok(theme.gradients.light.stops.length >= 2, name);
+    colors.add(light.background);
+  }
+  assert.equal(colors.size, 4);
+});
+
+test("Weltblick erscheint mit beiden Paletten genau einmal", () => {
+  const matches = createPresets().filter(theme => theme.name.startsWith("Weltblick"));
+  assert.deepEqual(matches.map(theme => theme.name), ["Weltblick"]);
+  assert.equal(matches[0].mode, "system");
+  assert.equal(matches[0].palettes.light.primary, "#225942");
+  assert.equal(matches[0].palettes.dark.primary, "#a2dfb6");
+});

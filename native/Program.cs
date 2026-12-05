@@ -3,19 +3,21 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Design-Editor")]
 [assembly: AssemblyProduct("Design-Editor")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyInformationalVersion("1.2.0")]
 
 namespace DesignEditor
 {
@@ -61,6 +63,9 @@ namespace DesignEditor
         private readonly ListBox library = new ListBox();
         private readonly TextBox nameBox = new TextBox();
         private readonly Button remove;
+        private readonly Button websiteButton;
+        private CancellationTokenSource websiteImport;
+        private bool closeAfterImport;
         private readonly OptionPicker mode;
         private readonly OptionPicker editPalette;
         private readonly OptionPicker device;
@@ -68,11 +73,11 @@ namespace DesignEditor
         private readonly NumericUpDown angle = new NumericUpDown();
         private readonly FlowLayoutPanel stops = new FlowLayoutPanel();
         private readonly Button addStop;
-        private readonly Dictionary<string, Button> swatches = new Dictionary<string, Button>();
+        private readonly Dictionary<string, HexColorInput> swatches = new Dictionary<string, HexColorInput>();
         private readonly Label status = new Label();
         private readonly Label contrastText = new Label();
         private readonly PreviewSurface preview = new PreviewSurface();
-        private readonly Timer timer = new Timer { Interval = 1200 };
+        private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 1200 };
 
         internal EditorForm(string path)
         {
@@ -104,6 +109,8 @@ namespace DesignEditor
             actions.AutoSize = true;
             actions.Anchor = AnchorStyles.Right;
             actions.Controls.Add(Button("Updates prüfen", CheckForUpdate));
+            websiteButton = Button("Website importieren", ImportWebsite);
+            actions.Controls.Add(websiteButton);
             actions.Controls.Add(Button("JSON öffnen", ImportTheme));
             actions.Controls.Add(Button("Theme exportieren", ExportTheme, true));
             top.Controls.Add(actions, 1, 0);
@@ -187,12 +194,15 @@ namespace DesignEditor
             {
                 string key = ThemeDocument.Keys[i];
                 var row = Row();
-                var caption = new Label { Text = Names[i], Width = 172, Height = 28, TextAlign = ContentAlignment.MiddleLeft };
+                var caption = new Label { Text = Names[i], Width = 147, Height = 30, TextAlign = ContentAlignment.MiddleLeft };
                 row.Controls.Add(caption);
-                var swatch = Button("", delegate { EditColor(key); });
-                swatch.Width = 75;
-                swatch.AutoSize = false;
-                swatch.AccessibleName = Names[i];
+                var swatch = new HexColorInput(Names[i], ControlColor, Foreground);
+                swatch.ValueChanged += delegate {
+                    if (updating) return;
+                    theme.Colors[palette][key] = swatch.Value;
+                    Render();
+                    Persist();
+                };
                 row.Controls.Add(swatch);
                 swatches.Add(key, swatch);
                 controls.Controls.Add(row);
@@ -239,6 +249,12 @@ namespace DesignEditor
             SelectTheme(selected, false);
             timer.Tick += delegate { if (theme.Mode == "system" && Resolve() != palette) RefreshControls(); };
             timer.Start();
+            FormClosing += delegate(object sender, FormClosingEventArgs e) {
+                if (websiteImport == null || e.CloseReason == CloseReason.WindowsShutDown) return;
+                e.Cancel = true;
+                closeAfterImport = true;
+                websiteImport.Cancel();
+            };
             FormClosed += delegate { timer.Dispose(); };
         }
 
@@ -322,7 +338,7 @@ namespace DesignEditor
         internal void SelectTheme(int index, bool persist)
         {
             selected = entries.Count == 0 ? -1 : Math.Max(0, Math.Min(index, entries.Count - 1));
-            theme = selected < 0 ? baseline.Copy("Neues Theme") : entries[selected];
+            theme = selected < 0 ? baseline.CreateCopy("Neues Theme") : entries[selected];
             updating = true;
             try
             {
@@ -344,18 +360,11 @@ namespace DesignEditor
                 palette = Resolve();
                 editPalette.SelectedIndex = Array.IndexOf(ThemeDocument.Palettes, palette);
                 mode.SelectedIndex = Array.IndexOf(ModeIds, theme.Mode);
-                foreach (var pair in swatches) PaintSwatch(pair.Value, theme.Colors[palette][pair.Key]);
+                foreach (var pair in swatches) pair.Value.Value = theme.Colors[palette][pair.Key];
                 RefreshGradient();
             }
             finally { updating = false; }
             Render();
-        }
-
-        private static void PaintSwatch(Button button, Color color)
-        {
-            button.Text = ThemeDocument.ColorHex(color);
-            button.BackColor = color;
-            button.ForeColor = PreviewSurface.Contrast(color, Color.White) >= 4.5 ? Color.White : Color.Black;
         }
 
         private void RefreshGradient()
@@ -374,15 +383,12 @@ namespace DesignEditor
                 var stop = gradient.Stops[index];
                 bool inner = index > 0 && index < gradient.Stops.Count - 1;
                 var row = Row();
-                var swatch = Button("", delegate {
-                    Color color;
-                    if (!PickColor(stop.Color, out color)) return;
-                    stop.Color = color;
-                    RefreshControls();
+                var swatch = new HexColorInput("Verlaufsfarbe " + (index + 1), ControlColor, Foreground) { Value = stop.Color };
+                swatch.ValueChanged += delegate {
+                    stop.Color = swatch.Value;
+                    Render();
                     Persist();
-                });
-                swatch.AccessibleName = "Verlaufsfarbe " + (index + 1);
-                PaintSwatch(swatch, stop.Color);
+                };
                 row.Controls.Add(swatch);
                 var position = new NumericUpDown { Width = 64, Minimum = 0, Maximum = 100, Value = stop.Position, Enabled = inner };
                 position.AccessibleName = "Prozentposition für Farbstopp " + (index + 1);
@@ -442,31 +448,10 @@ namespace DesignEditor
             Persist();
         }
 
-        private bool PickColor(Color original, out Color chosen)
-        {
-            using (var dialog = new ColorDialog { FullOpen = true, Color = original })
-            {
-                bool accepted = dialog.ShowDialog(this) == DialogResult.OK;
-                chosen = dialog.Color;
-                return accepted;
-            }
-        }
-
-        private void EditColor(string key)
-        {
-            Color color;
-            if (!PickColor(theme.Colors[palette][key], out color)) return;
-            theme.Colors[palette][key] = color;
-            PaintSwatch(swatches[key], color);
-            Render();
-            Persist();
-        }
-
         private void ResetPalette()
         {
-            theme.Colors[palette] = new Dictionary<string, Color>(baseline.Colors[palette]);
-            theme.Gradients.Remove(palette);
-            status.Text = "Palette zurückgesetzt.";
+            theme.ResetPalette(palette);
+            status.Text = (palette == "dark" ? "Dunkle" : "Helle") + " Palette von " + theme.Name + " wiederhergestellt.";
             RefreshControls();
             Persist();
         }
@@ -474,7 +459,7 @@ namespace DesignEditor
         private void AddTheme()
         {
             string name = ThemeDocument.DisplayName(nameBox.Text, "Eigenes Theme");
-            entries.Add(theme.Copy(name));
+            entries.Add(theme.CreateCopy(name));
             nameBox.Clear();
             status.Text = name + " hinzugefügt.";
             SelectTheme(entries.Count - 1, true);
@@ -492,9 +477,88 @@ namespace DesignEditor
         {
             if (new FileInfo(path).Length > 64 * 1024) throw new FormatException("Die Datei darf höchstens 64 KB groß sein.");
             var item = ThemeDocument.Read(File.ReadAllText(path), palette, baseline, Path.GetFileNameWithoutExtension(path));
+            AddImportedTheme(item);
+        }
+
+        private void AddImportedTheme(ThemeDocument item)
+        {
             entries.Add(item);
             status.Text = item.Name + " hinzugefügt.";
             SelectTheme(entries.Count - 1, true);
+        }
+
+        private Uri AskWebsite()
+        {
+            using (var dialog = new Form { Text = "Website als Theme importieren", ClientSize = new Size(495, 143),
+                FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+                ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent, Font = Font,
+                BackColor = Panel, ForeColor = Foreground })
+            {
+                var caption = new Label { Text = "Website-Adresse", AutoSize = true, Location = new Point(14, 14) };
+                var input = new TextBox { Location = new Point(14, 39), Width = 466, MaxLength = 4096,
+                    AccessibleName = "Website-Adresse", BackColor = ControlColor, ForeColor = Foreground };
+                var hint = new Label { Text = "Beispiel: https://example.com", AutoSize = true, Location = new Point(14, 70) };
+                Uri url = null;
+                var accept = Button("Farben übernehmen", delegate {
+                    if (WebsiteImporter.TryReadAddress(input.Text, out url)) dialog.DialogResult = DialogResult.OK;
+                    else
+                    {
+                        hint.Text = "Gib einen gültigen HTTP- oder HTTPS-Link ein.";
+                        input.Focus();
+                    }
+                }, true);
+                var cancel = Button("Abbrechen", delegate { dialog.DialogResult = DialogResult.Cancel; });
+                accept.Location = new Point(14, 101);
+                cancel.Location = new Point(171, 101);
+                dialog.Controls.AddRange(new Control[] { caption, input, hint, accept, cancel });
+                dialog.AcceptButton = accept;
+                dialog.CancelButton = cancel;
+                dialog.ActiveControl = input;
+                return dialog.ShowDialog(this) == DialogResult.OK ? url : null;
+            }
+        }
+
+        private async void ImportWebsite()
+        {
+            if (websiteImport != null)
+            {
+                websiteImport.Cancel();
+                return;
+            }
+            Uri url = AskWebsite();
+            if (url == null) return;
+            using (var cancellation = new CancellationTokenSource())
+            {
+                websiteImport = cancellation;
+                websiteButton.Text = "Import abbrechen";
+                status.Text = "Website-Farben für Hell und Dunkel werden gelesen …";
+                ThemeDocument item = null;
+                string message = null;
+                try
+                {
+                    item = await WebsiteImporter.ReadAsync(url, baseline, cancellation.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    message = "Website-Import abgebrochen.";
+                }
+                catch (Exception ex)
+                {
+                    message = "Website-Import fehlgeschlagen: " + ex.Message;
+                }
+                try
+                {
+                    if (IsDisposed || !IsHandleCreated) return;
+                    Invoke(new Action(() => {
+                        websiteImport = null;
+                        if (closeAfterImport) { Close(); return; }
+                        websiteButton.Text = "Website importieren";
+                        if (item != null && !cancellation.IsCancellationRequested) AddImportedTheme(item);
+                        else status.Text = message ?? "Website-Import abgebrochen.";
+                    }));
+                }
+                catch (InvalidOperationException) { if (!IsDisposed && IsHandleCreated) throw; }
+            }
         }
 
         private void ImportTheme()
@@ -584,6 +648,79 @@ namespace DesignEditor
         {
             double ratio = PreviewSurface.Contrast(colors[ink], colors[surface]);
             return label + " " + ratio.ToString("0.0") + ":1" + (ratio < minimum ? " (niedrig)" : "");
+        }
+    }
+
+    internal sealed class HexColorInput : UserControl
+    {
+        private readonly Button swatch;
+        private readonly TextBox input;
+        private readonly Color foreground;
+        private Color current;
+        private bool updating;
+        internal event EventHandler ValueChanged;
+
+        internal HexColorInput(string label, Color background, Color foreground)
+        {
+            this.foreground = foreground;
+            Size = new Size(111, 30);
+            swatch = new Button { Size = new Size(28, 27), FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false, AccessibleName = label + " auswählen" };
+            swatch.FlatAppearance.BorderColor = Color.FromArgb(105, 112, 145);
+            input = new TextBox { Location = new Point(32, 2), Width = 78, MaxLength = 16,
+                BackColor = background, ForeColor = foreground, AccessibleName = "Hex-" + label,
+                AccessibleDescription = "Sechs Hex-Zeichen, optional mit Raute." };
+            Controls.Add(swatch);
+            Controls.Add(input);
+            input.TextChanged += delegate {
+                if (updating) return;
+                string text = input.Text.Trim();
+                if (text.StartsWith("#", StringComparison.Ordinal)) text = text.Substring(1);
+                int channels;
+                if (text.Length != 6 || !Int32.TryParse(text, NumberStyles.AllowHexSpecifier,
+                    CultureInfo.InvariantCulture, out channels))
+                {
+                    input.ForeColor = Color.FromArgb(255, 159, 178);
+                    return;
+                }
+                input.ForeColor = foreground;
+                Apply(Color.FromArgb(255, (channels >> 16) & 255, (channels >> 8) & 255, channels & 255), false);
+            };
+            input.Leave += delegate { Value = current; };
+            input.KeyDown += delegate(object sender, KeyEventArgs e) {
+                if (e.KeyCode != Keys.Enter && e.KeyCode != Keys.Escape) return;
+                Value = current;
+                e.SuppressKeyPress = true;
+            };
+            swatch.Click += delegate {
+                using (var dialog = new ColorDialog { FullOpen = true, Color = current })
+                    if (dialog.ShowDialog(FindForm()) == DialogResult.OK && !IsDisposed) Apply(dialog.Color, true);
+            };
+        }
+
+        internal Color Value
+        {
+            get { return current; }
+            set
+            {
+                current = value;
+                swatch.BackColor = value;
+                updating = true;
+                try
+                {
+                    input.Text = ThemeDocument.ColorHex(value);
+                    input.ForeColor = foreground;
+                }
+                finally { updating = false; }
+            }
+        }
+
+        private void Apply(Color color, bool normalize)
+        {
+            bool changed = current.ToArgb() != color.ToArgb();
+            if (normalize) Value = color;
+            else { current = color; swatch.BackColor = color; }
+            if (changed && ValueChanged != null) ValueChanged(this, EventArgs.Empty);
         }
     }
 
