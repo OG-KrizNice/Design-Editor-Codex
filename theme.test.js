@@ -1,0 +1,64 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { createTheme, createPresets, parseTheme, legacyPalette, exportTheme, contrast, restoreLibrary } = require("./theme.js");
+
+test("Theme exportiert beide Paletten und den Darstellungsmodus verlustfrei", () => {
+  const theme = createTheme();
+  theme.mode = "light";
+  theme.palettes.dark.navigationBar = "#123456";
+  const exported = exportTheme(theme, "light");
+  assert.deepEqual(parseTheme(JSON.stringify(exported)), theme);
+  assert.equal(exported.background, theme.palettes.light.background);
+  assert.notEqual(createTheme().palettes.dark.navigationBar, "#123456");
+});
+
+test("Bing- und Playlist-Exporte verwenden dieselben neun flachen Farbschlüssel", () => {
+  const palette = legacyPalette(createTheme(), "dark");
+  assert.deepEqual(Object.keys(palette).sort(), [
+    "background", "error", "focus", "line", "muted", "primary", "raised", "surface", "text"
+  ]);
+  const imported = parseTheme("\uFEFF" + JSON.stringify(palette), "light");
+  assert.equal(imported.targetPalette, "light");
+  assert.equal(imported.palette.statusBar, palette.surface);
+  assert.equal(imported.palette.onNavigationBar, palette.text);
+  assert.deepEqual(parseTheme(JSON.stringify({ Name: "Eigenes Design", EigeneFarben: palette }), "light"), imported);
+});
+
+test("Lehnt beschädigte, fremde und unvollständige Theme-Dateien ab", () => {
+  for (const invalid of ["{", "null", "[]", "{}", '{"version":2}', '{"primary":"blue"}']) {
+    assert.throws(() => parseTheme(invalid));
+  }
+  const theme = createTheme();
+  delete theme.palettes.light.focus;
+  assert.throws(() => parseTheme(JSON.stringify(theme)), /focus/);
+});
+
+test("Berechnet Kontrastverhältnisse für bekannte Farbpaare", () => {
+  assert.equal(contrast("#ffffff", "#000000"), 21);
+  assert.equal(contrast("#343434", "#343434"), 1);
+  assert.ok(contrast("#ffffff", "#2563eb") >= 4.5);
+});
+
+test("Erhält benannte Kopfzeilenverläufe im gemeinsamen Format", () => {
+  const theme = createTheme();
+  theme.name = "Abend";
+  theme.gradients = {
+    dark: { angle: 115, stops: [{ color: "#32264b", at: 0 }, { color: "#5e2954", at: 60 }, { color: "#284650", at: 100 }] }
+  };
+  const exported = exportTheme(theme, "dark");
+  assert.deepEqual(parseTheme(JSON.stringify(exported)), theme);
+  assert.equal(exported.background, theme.palettes.dark.background);
+  theme.gradients.dark.stops[1].at = 100;
+  assert.throws(() => parseTheme(JSON.stringify(theme)), /Verlauf/);
+});
+
+test("Erhält gelöschte Vorlagen und eine aktive Auswahl über Neustarts", () => {
+  const entries = createPresets();
+  assert.ok(entries.find(theme => theme.name === "GTA").gradients.dark.stops[1].at === 60);
+  assert.equal(entries.find(theme => theme.name === "Radwetter").gradients.light.angle, 112);
+  const state = { entries: entries.slice(1), selected: 0 };
+  assert.deepEqual(restoreLibrary(JSON.stringify(state)), state);
+  assert.deepEqual(restoreLibrary('{"entries":[],"selected":-1}'), { entries: [], selected: -1 });
+});

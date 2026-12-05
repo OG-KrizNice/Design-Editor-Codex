@@ -1,0 +1,84 @@
+{
+  "name": "Blurple Studio",
+  "version": 1,
+  "mode": "system",
+  "palettes": {
+    "light": {
+      "background": "#edf0f5",
+      "surface": "#ffffff",
+      "raised": "#e8ebf3",
+      "line": "#a3aabc",
+      "primary": "#4551c2",
+      "text": "#24263a",
+      "muted": "#505674",
+      "focus": "#3e49bd",
+      "error": "#a32340",
+      "onPrimary": "#ffffff",
+      "statusBar": "#f3f5fa",
+      "onStatusBar": "#24263a",
+      "navigationBar": "#e1e5ef",
+      "onNavigationBar": "#30354b"
+    },
+    "dark": {
+      "background": "#1b1d27",
+      "surface": "#242633",
+      "raised": "#303347",
+      "line": "#666d88",
+      "primary": "#8993ff",
+      "text": "#f1f2f8",
+      "muted": "#b9c0da",
+      "focus": "#a8b0ff",
+      "error": "#ff9fb2",
+      "onPrimary": "#171a31",
+      "statusBar": "#1b1d27",
+      "onStatusBar": "#f1f2f8",
+      "navigationBar": "#171923",
+      "onNavigationBar": "#c9cee2"
+    }
+  },
+  "gradients": {
+    "light": {
+      "angle": 115,
+      "stops": [
+        {
+          "color": "#f8f8ff",
+          "at": 0
+        },
+        {
+          "color": "#e5e9ff",
+          "at": 55
+        },
+        {
+          "color": "#eff1f9",
+          "at": 100
+        }
+      ]
+    },
+    "dark": {
+      "angle": 115,
+      "stops": [
+        {
+          "color": "#292b45",
+          "at": 0
+        },
+        {
+          "color": "#35395d",
+          "at": 55
+        },
+        {
+          "color": "#252738",
+          "at": 100
+        }
+      ]
+    }
+  },
+  "background": "#1b1d27",
+  "surface": "#242633",
+  "raised": "#303347",
+  "line": "#666d88",
+  "primary": "#8993ff",
+  "text": "#f1f2f8",
+  "muted": "#b9c0da",
+  "focus": "#a8b0ff",
+  "error": "#ff9fb2"
+}
