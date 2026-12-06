@@ -1,0 +1,732 @@
+[
+  {
+    "version": 1,
+    "name": "System",
+    "mode": "system",
+    "palettes": {
+      "light": {
+        "background": "#e8eff5",
+        "surface": "#f9fbfd",
+        "raised": "#e5eef7",
+        "line": "#aab9c5",
+        "primary": "#2563eb",
+        "text": "#17283a",
+        "muted": "#40586e",
+        "focus": "#1d4ed8",
+        "error": "#a61b35",
+        "onPrimary": "#ffffff",
+        "statusBar": "#f9fbfd",
+        "onStatusBar": "#17283a",
+        "navigationBar": "#f9fbfd",
+        "onNavigationBar": "#17283a"
+      },
+      "dark": {
+        "background": "#10151e",
+        "surface": "#18212e",
+        "raised": "#243143",
+        "line": "#526179",
+        "primary": "#2563eb",
+        "text": "#f1f5f9",
+        "muted": "#bac7d8",
+        "focus": "#fbbf24",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#18212e",
+        "onStatusBar": "#f1f5f9",
+        "navigationBar": "#18212e",
+        "onNavigationBar": "#f1f5f9"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#f8fbff"
+          },
+          {
+            "at": 55,
+            "color": "#dceaff"
+          },
+          {
+            "at": 100,
+            "color": "#d7f0eb"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#18212e"
+          },
+          {
+            "at": 50,
+            "color": "#1a2d50"
+          },
+          {
+            "at": 100,
+            "color": "#243143"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Diablo",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#f5e9d8",
+        "surface": "#fff7e9",
+        "raised": "#efddc5",
+        "line": "#a38367",
+        "primary": "#8f3129",
+        "text": "#371f1a",
+        "muted": "#69453a",
+        "focus": "#8a4122",
+        "error": "#992c27",
+        "onPrimary": "#ffffff",
+        "statusBar": "#fff7e9",
+        "onStatusBar": "#371f1a",
+        "navigationBar": "#fff7e9",
+        "onNavigationBar": "#371f1a"
+      },
+      "dark": {
+        "background": "#170f0e",
+        "surface": "#2a1b18",
+        "raised": "#3a2520",
+        "line": "#795044",
+        "primary": "#9c3228",
+        "text": "#f6e8cd",
+        "muted": "#d3b89f",
+        "focus": "#f4bd6f",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#2a1b18",
+        "onStatusBar": "#f6e8cd",
+        "navigationBar": "#2a1b18",
+        "onNavigationBar": "#f6e8cd"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#fff0d4"
+          },
+          {
+            "at": 60,
+            "color": "#f0ccb4"
+          },
+          {
+            "at": 100,
+            "color": "#edd8b6"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#241412"
+          },
+          {
+            "at": 60,
+            "color": "#59271e"
+          },
+          {
+            "at": 100,
+            "color": "#321912"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Discord",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#edf0f5",
+        "surface": "#ffffff",
+        "raised": "#e8ebf3",
+        "line": "#a3aabc",
+        "primary": "#4551c2",
+        "text": "#24263a",
+        "muted": "#505674",
+        "focus": "#3e49bd",
+        "error": "#a32340",
+        "onPrimary": "#ffffff",
+        "statusBar": "#f3f5fa",
+        "onStatusBar": "#24263a",
+        "navigationBar": "#e1e5ef",
+        "onNavigationBar": "#30354b"
+      },
+      "dark": {
+        "background": "#1b1d27",
+        "surface": "#242633",
+        "raised": "#303347",
+        "line": "#666d88",
+        "primary": "#8993ff",
+        "text": "#f1f2f8",
+        "muted": "#b9c0da",
+        "focus": "#a8b0ff",
+        "error": "#ff9fb2",
+        "onPrimary": "#171a31",
+        "statusBar": "#1b1d27",
+        "onStatusBar": "#f1f2f8",
+        "navigationBar": "#171923",
+        "onNavigationBar": "#c9cee2"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#f8f8ff"
+          },
+          {
+            "at": 55,
+            "color": "#e5e9ff"
+          },
+          {
+            "at": 100,
+            "color": "#eff1f9"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#292b45"
+          },
+          {
+            "at": 55,
+            "color": "#35395d"
+          },
+          {
+            "at": 100,
+            "color": "#252738"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "GTA",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#f6edf7",
+        "surface": "#fff8fd",
+        "raised": "#eedeef",
+        "line": "#ac84a8",
+        "primary": "#96356f",
+        "text": "#352139",
+        "muted": "#63435b",
+        "focus": "#006b62",
+        "error": "#99183e",
+        "onPrimary": "#ffffff",
+        "statusBar": "#fff8fd",
+        "onStatusBar": "#352139",
+        "navigationBar": "#fff8fd",
+        "onNavigationBar": "#352139"
+      },
+      "dark": {
+        "background": "#160f27",
+        "surface": "#271937",
+        "raised": "#3a2450",
+        "line": "#845486",
+        "primary": "#bf347e",
+        "text": "#fff0fb",
+        "muted": "#e8bddc",
+        "focus": "#7ff5dc",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#271937",
+        "onStatusBar": "#fff0fb",
+        "navigationBar": "#271937",
+        "onNavigationBar": "#fff0fb"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#ffe2ef"
+          },
+          {
+            "at": 58,
+            "color": "#efd7fa"
+          },
+          {
+            "at": 100,
+            "color": "#d8f1ec"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#32264b"
+          },
+          {
+            "at": 60,
+            "color": "#5e2954"
+          },
+          {
+            "at": 100,
+            "color": "#284650"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Headset-Wachhalter",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#f5f8f7",
+        "surface": "#f5f8f7",
+        "raised": "#e5eef7",
+        "line": "#aab9c5",
+        "primary": "#1a684b",
+        "text": "#172b25",
+        "muted": "#40586e",
+        "focus": "#1d4ed8",
+        "error": "#a61b35",
+        "onPrimary": "#ffffff",
+        "statusBar": "#f5f8f7",
+        "onStatusBar": "#172b25",
+        "navigationBar": "#f5f8f7",
+        "onNavigationBar": "#172b25"
+      },
+      "dark": {
+        "background": "#10151e",
+        "surface": "#18212e",
+        "raised": "#243143",
+        "line": "#526179",
+        "primary": "#2563eb",
+        "text": "#f1f5f9",
+        "muted": "#bac7d8",
+        "focus": "#fbbf24",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#18212e",
+        "onStatusBar": "#f1f5f9",
+        "navigationBar": "#18212e",
+        "onNavigationBar": "#f1f5f9"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#f5f8f7"
+          },
+          {
+            "at": 100,
+            "color": "#1a684b"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#18212e"
+          },
+          {
+            "at": 100,
+            "color": "#2563eb"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Kontrast",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#f9f6ff",
+        "surface": "#ffffff",
+        "raised": "#eee7fa",
+        "line": "#5c4086",
+        "primary": "#4b2382",
+        "text": "#1a102a",
+        "muted": "#49395d",
+        "focus": "#321068",
+        "error": "#95152d",
+        "onPrimary": "#ffffff",
+        "statusBar": "#ffffff",
+        "onStatusBar": "#1a102a",
+        "navigationBar": "#ffffff",
+        "onNavigationBar": "#1a102a"
+      },
+      "dark": {
+        "background": "#090717",
+        "surface": "#16122a",
+        "raised": "#271f40",
+        "line": "#8873b3",
+        "primary": "#2563eb",
+        "text": "#fff9eb",
+        "muted": "#e3d8fb",
+        "focus": "#fbbf24",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#16122a",
+        "onStatusBar": "#fff9eb",
+        "navigationBar": "#16122a",
+        "onNavigationBar": "#fff9eb"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#fffafd"
+          },
+          {
+            "at": 56,
+            "color": "#e8d9fc"
+          },
+          {
+            "at": 100,
+            "color": "#efe3ff"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#100c23"
+          },
+          {
+            "at": 60,
+            "color": "#302053"
+          },
+          {
+            "at": 100,
+            "color": "#20154a"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Minecraft",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#eef3e4",
+        "surface": "#f9fbf3",
+        "raised": "#e2ead4",
+        "line": "#81916c",
+        "primary": "#3e6237",
+        "text": "#243020",
+        "muted": "#4b5943",
+        "focus": "#3d602c",
+        "error": "#932b24",
+        "onPrimary": "#ffffff",
+        "statusBar": "#f9fbf3",
+        "onStatusBar": "#243020",
+        "navigationBar": "#f9fbf3",
+        "onNavigationBar": "#243020"
+      },
+      "dark": {
+        "background": "#181e15",
+        "surface": "#263822",
+        "raised": "#3c4930",
+        "line": "#69825a",
+        "primary": "#4b732d",
+        "text": "#f3f5de",
+        "muted": "#c3d5a5",
+        "focus": "#f4e090",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#263822",
+        "onStatusBar": "#f3f5de",
+        "navigationBar": "#263822",
+        "onNavigationBar": "#f3f5de"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#e9f4d8"
+          },
+          {
+            "at": 55,
+            "color": "#d0e4b7"
+          },
+          {
+            "at": 100,
+            "color": "#e9dbc0"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#25351e"
+          },
+          {
+            "at": 55,
+            "color": "#3e562b"
+          },
+          {
+            "at": 100,
+            "color": "#3b2e20"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Radwetter",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#f6f7f1",
+        "surface": "#ffffff",
+        "raised": "#edf1e8",
+        "line": "#dce1d7",
+        "primary": "#234d38",
+        "text": "#203e30",
+        "muted": "#586b5c",
+        "focus": "#baa022",
+        "error": "#a61b35",
+        "onPrimary": "#ffffff",
+        "statusBar": "#193e30",
+        "onStatusBar": "#ffffff",
+        "navigationBar": "#193e30",
+        "onNavigationBar": "#ffffff",
+        "inactiveTab": "#dce1d7",
+        "onInactiveTab": "#8d9d7d"
+      },
+      "dark": {
+        "background": "#101a16",
+        "surface": "#192823",
+        "raised": "#23362e",
+        "line": "#3a5146",
+        "primary": "#355d4a",
+        "text": "#e7f2eb",
+        "muted": "#b2c7ba",
+        "focus": "#fbbf24",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#10241b",
+        "onStatusBar": "#e7f2eb",
+        "navigationBar": "#10241b",
+        "onNavigationBar": "#e7f2eb"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 112,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#133328"
+          },
+          {
+            "at": 62,
+            "color": "#285441"
+          },
+          {
+            "at": 100,
+            "color": "#4b603b"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 112,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#10241b"
+          },
+          {
+            "at": 65,
+            "color": "#204737"
+          },
+          {
+            "at": 100,
+            "color": "#3c5033"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Sprachassistent",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#f3f0ea",
+        "surface": "#fffdfa",
+        "raised": "#eeebe4",
+        "line": "#777d70",
+        "primary": "#202720",
+        "text": "#20221d",
+        "muted": "#555b51",
+        "focus": "#425743",
+        "error": "#9a2d2a",
+        "onPrimary": "#ffffff",
+        "statusBar": "#fffdfa",
+        "onStatusBar": "#20221d",
+        "navigationBar": "#fffdfa",
+        "onNavigationBar": "#20221d",
+        "inactiveTab": "#fffdfa",
+        "onInactiveTab": "#20221d"
+      },
+      "dark": {
+        "background": "#131713",
+        "surface": "#1e231d",
+        "raised": "#232a22",
+        "line": "#8a9984",
+        "primary": "#cbf975",
+        "text": "#e9eee4",
+        "muted": "#bac6b5",
+        "focus": "#b8ccb4",
+        "error": "#ffb4ab",
+        "onPrimary": "#20221d",
+        "statusBar": "#1e231d",
+        "onStatusBar": "#e9eee4",
+        "navigationBar": "#1e231d",
+        "onNavigationBar": "#e9eee4"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#fffdfa"
+          },
+          {
+            "at": 100,
+            "color": "#202720"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#1e231d"
+          },
+          {
+            "at": 100,
+            "color": "#cbf975"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "version": 1,
+    "name": "Weltblick",
+    "mode": "light",
+    "palettes": {
+      "light": {
+        "background": "#fffcf8",
+        "surface": "#fffcf8",
+        "raised": "#f0dfdf",
+        "line": "#e4d9d4",
+        "primary": "#a7192e",
+        "text": "#241a19",
+        "muted": "#625b56",
+        "focus": "#961728",
+        "error": "#a61b35",
+        "onPrimary": "#ffffff",
+        "statusBar": "#f9f6f1",
+        "onStatusBar": "#241a19",
+        "navigationBar": "#f9f6f1",
+        "onNavigationBar": "#241a19"
+      },
+      "dark": {
+        "background": "#191516",
+        "surface": "#241d20",
+        "raised": "#42272f",
+        "line": "#4a383b",
+        "primary": "#9c273d",
+        "text": "#f3e8e4",
+        "muted": "#c4b5b0",
+        "focus": "#ff9aa6",
+        "error": "#fda4af",
+        "onPrimary": "#ffffff",
+        "statusBar": "#191516",
+        "onStatusBar": "#f3e8e4",
+        "navigationBar": "#191516",
+        "onNavigationBar": "#f3e8e4"
+      }
+    },
+    "gradients": {
+      "light": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#fffcf8"
+          },
+          {
+            "at": 100,
+            "color": "#a7192e"
+          }
+        ]
+      },
+      "dark": {
+        "angle": 115,
+        "stops": [
+          {
+            "at": 0,
+            "color": "#241d20"
+          },
+          {
+            "at": 100,
+            "color": "#9c273d"
+          }
+        ]
+      }
+    }
+  }
+]

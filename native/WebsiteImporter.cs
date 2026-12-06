@@ -255,9 +255,9 @@ namespace DesignEditor
                     throw new InvalidOperationException("Die Adresse hat keine auswertbare Webseite geladen.");
             }
 
-            internal async Task<object> EvaluateAsync(string expression, CancellationToken cancellation)
+            internal async Task<object> EvaluateAsync(string expression, CancellationToken cancellation, bool awaitPromise = false)
             {
-                var response = await SendAsync("Runtime.evaluate", new { expression = expression, returnByValue = true },
+                var response = await SendAsync("Runtime.evaluate", new { expression = expression, returnByValue = true, awaitPromise = awaitPromise },
                     cancellation).ConfigureAwait(false);
                 if (response.ContainsKey("exceptionDetails"))
                     throw new InvalidOperationException("Die Farben dieser Webseite konnten nicht gelesen werden.");

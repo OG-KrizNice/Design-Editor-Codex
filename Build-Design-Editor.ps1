@@ -22,6 +22,8 @@ try {
         '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Net.Http.dll',
         '/r:System.IO.Compression.dll',
         "/resource:$temporary,presets.json", "/win32icon:$icon",
+        "/resource:$(Join-Path $source 'reference-palettes.json'),reference-palettes.json",
+        "/resource:$(Join-Path $PSScriptRoot 'Canva-Themes-Katalog.json'),catalog.json",
         "/resource:$(Join-Path $source 'website-colors.js'),website-colors.js",
         "/resource:$(Join-Path $source 'weltblick-presets-before-unification.json'),weltblick-presets-before-unification.json",
         (Join-Path $source 'ThemeDocument.cs'), (Join-Path $source 'WebsiteImporter.cs'),

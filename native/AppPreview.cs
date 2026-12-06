@@ -106,7 +106,9 @@ namespace DesignEditor
                 current = app;
             }
             await page.EvaluateAsync("window.designEditorTheme = " + json + "; window.designEditorTheme.mode = '" + mode +
-                "'; window.designEditorTheme.gradients ||= {}; window.designEditorRefresh(); true", cancellation).ConfigureAwait(false);
+                "'; window.designEditorTheme.gradients ||= {}; window.designEditorRefresh(); " +
+                "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+                cancellation, true).ConfigureAwait(false);
             var screenshot = await page.SendAsync("Page.captureScreenshot", new { format = "jpeg", quality = 87, fromSurface = true },
                 cancellation).ConfigureAwait(false);
             using (var bytes = new MemoryStream(Convert.FromBase64String((string)screenshot["data"])))

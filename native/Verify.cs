@@ -69,8 +69,17 @@ namespace DesignEditor
             string directory = args[0];
             string libraryPath = Path.Combine(directory, "test-library.json");
             string exported = Path.Combine(directory, "app-theme.json");
-            var presets = ThemeDocument.LoadPresets();
-            Require(presets.Count >= 12 && presets[0].Name == "Blurple Studio", "Die mitgelieferten Designs fehlen.");
+            var presets = ThemeDocument.LoadEditorPresets();
+            var catalog = presets.Where(theme => theme.CatalogId != null).ToList();
+            Require(catalog.Count == 45 && catalog.Select(theme => theme.CatalogId).Distinct().Count() == 45 &&
+                catalog[0].Name == "Hell & Frisch" && catalog.All(theme => theme.Mode == "light"),
+                "Der vollständige Canva-Katalog fehlt.");
+            catalog[0].Mode = "dark";
+            int restoredSelection;
+            var restoredCatalog = ThemeDocument.ReadLibrary(
+                ThemeDocument.WriteLibrary(catalog, 0), out restoredSelection);
+            Require(restoredCatalog[restoredSelection].CatalogId == catalog[0].CatalogId &&
+                restoredCatalog[restoredSelection].Mode == "dark", "Katalogauswahl oder Modus gingen verloren.");
             var baseline = presets.First(theme => theme.Name == "System");
             var legacy = ThemeDocument.Read("{\"background\":\"#331155\"}", "dark", baseline, "Alt");
             Require(ThemeDocument.ColorHex(legacy.Colors["dark"]["background"]) == "#331155", "Altes JSON wurde falsch gelesen.");
@@ -91,6 +100,8 @@ namespace DesignEditor
                 form.Location = new Point(-16000, -16000);
                 form.Show();
                 Application.DoEvents();
+                var library = ControlNamed<ListBox>(form, "Meine Themes");
+                library.SelectedIndex = library.Items.IndexOf("Discord");
                 var mode = ControlNamed<OptionPicker>(form, "Darstellungsmodus");
                 var device = ControlNamed<OptionPicker>(form, "Vorschauplattform");
                 var angle = ControlNamed<NumericUpDown>(form, "Verlaufswinkel in Grad");
@@ -134,7 +145,7 @@ namespace DesignEditor
                     "Die Sammlung wurde beim Neustart nicht wiederhergestellt.");
             Console.WriteLine("OK: Vorlagen, Legacy-Import, Modus, Verlauf, Export, App-Neustart und native Vorschau.");
             VerifyPaletteReset(directory, presets);
-            VerifyPresetUpgrade(presets);
+            VerifyPresetUpgrade(ThemeDocument.LoadPresets());
             if (AppPreview.Available) VerifyAppPreviewSelection(directory);
         }
 
@@ -194,8 +205,18 @@ namespace DesignEditor
                     first.Save(Path.Combine(directory, "radwetter.png"), ImageFormat.Png);
                     rad.Colors["light"]["background"] = Color.Magenta;
                     using (var changed = preview.RenderAsync("radwetter", "light", rad.Export("light"), false, limit.Token).GetAwaiter().GetResult())
-                        Require(changed.GetPixel(2, 410).R > 235 && changed.GetPixel(2, 410).G < 30,
+                    {
+                        changed.Save(Path.Combine(directory, "radwetter-live.png"), ImageFormat.Png);
+                        int matching = 0;
+                        for (int y = 100; y < changed.Height; y += 12)
+                            for (int x = 10; x < changed.Width; x += 12)
+                            {
+                                Color pixel = changed.GetPixel(x, y);
+                                if (pixel.R > 235 && pixel.G < 30 && pixel.B > 235) matching++;
+                            }
+                        Require(matching > 10,
                             "Die Live-Änderung ist im tatsächlichen Radwetter-Hintergrund nicht sichtbar.");
+                    }
                 }
                 using (var second = preview.RenderAsync("weltblick", "dark", welt.Export("dark"), true, limit.Token).GetAwaiter().GetResult())
                 {
@@ -224,7 +245,7 @@ namespace DesignEditor
             });
             int selected;
             var migrated = ThemeDocument.ReadLibrary(legacy(new[] { gta, web, android }), out selected);
-            Require(migrated.Count == 2 && migrated[selected].Name == "Weltblick" &&
+            Require(migrated.Count == 47 && migrated[selected].Name == "Weltblick" &&
                 ThemeDocument.ColorHex(migrated[selected].Colors["light"]["primary"]) == "#225942" &&
                 ThemeDocument.ColorHex(migrated[selected].Colors["dark"]["primary"]) == "#a2dfb6",
                 "Weltblick-Vorlagen oder ihre Auswahl wurden nicht korrekt zusammengeführt.");
@@ -232,7 +253,8 @@ namespace DesignEditor
                 ThemeDocument.ColorHex(migrated[0].Colors["light"]["focus"]) == "#113355" &&
                 migrated[0].Gradients.ContainsKey("light"), "Die Migration muss die Hellvorlage ergänzen und eigene Werte erhalten.");
             migrated[0].ResetPalette("light");
-            Require(ThemeDocument.ColorHex(migrated[0].Colors["light"]["focus"]) == "#006b62",
+            Require(migrated[0].Colors["light"]["focus"].ToArgb() ==
+                ThemeDocument.LoadEditorPresets().Single(theme => theme.Name == "GTA").Colors["light"]["focus"].ToArgb(),
                 "GTA-Hell muss auf seine neue Vorlage zurückgesetzt werden.");
             web.Mode = "dark";
             migrated = ThemeDocument.ReadLibrary(legacy(new[] { gta, web, android }), out selected);
@@ -269,6 +291,16 @@ namespace DesignEditor
             Require(ThemeDocument.ColorHex(repaired.Colors["light"]["background"]) == "#aabbcc" &&
                 repaired.Mode == "dark", "Beim Zurücksetzen wurden die andere Palette oder der Modus verändert.");
 
+            var weltblick = presets.Single(theme => theme.Name == "Weltblick").CreateCopy("Weltblick");
+            weltblick.Colors["dark"]["primary"] = Color.Black;
+            weltblick.Colors["light"]["primary"] = Color.White;
+            int selected;
+            var saved = ThemeDocument.ReadLibrary(ThemeDocument.WriteLibrary(new List<ThemeDocument> { weltblick }, 0), out selected);
+            saved[0].ResetPalette("dark");
+            Require(ThemeDocument.ColorHex(saved[0].Colors["dark"]["primary"]) == "#9c273d" &&
+                ThemeDocument.ColorHex(saved[0].Colors["light"]["primary"]) == "#ffffff",
+                "Weltblick-Dunkel muss aus Weltblick dunkel.json kommen und Hell erhalten.");
+
             var imported = presets[0].Copy("Importiertes Design");
             imported.Mode = "dark";
             imported.Colors["dark"]["primary"] = ColorTranslator.FromHtml("#b182ce");
@@ -277,7 +309,6 @@ namespace DesignEditor
             ThemeDocument.Save(importPath, imported.Export("dark"));
             using (var form = new EditorForm(libraryPath)) form.ImportFile(importPath);
 
-            int selected;
             var entries = ThemeDocument.ReadLibrary(File.ReadAllText(libraryPath), out selected);
             entries[selected].Colors["dark"]["primary"] = Color.Black;
             entries[selected].Gradients.Remove("dark");

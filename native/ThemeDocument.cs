@@ -37,6 +37,11 @@ namespace DesignEditor
 
         internal string Name;
         internal string Mode;
+        internal string CatalogId;
+        internal string PreviewApp;
+        private static readonly Lazy<Dictionary<string, ThemeDocument>> References =
+            new Lazy<Dictionary<string, ThemeDocument>>(() => LoadPresets("reference-palettes.json")
+                .ToDictionary(theme => theme.Name, StringComparer.OrdinalIgnoreCase));
         internal readonly Dictionary<string, Dictionary<string, Color>> Colors =
             new Dictionary<string, Dictionary<string, Color>>(StringComparer.Ordinal);
         internal readonly Dictionary<string, HeaderGradient> Gradients =
@@ -208,13 +213,50 @@ namespace DesignEditor
         internal ThemeDocument CreateCopy(string name)
         {
             var copy = Copy(name);
+            copy.PreviewApp = PreviewApp ?? AppForName(Name);
             copy.original = copy.Copy(name);
             return copy;
         }
 
         internal void ResetPalette(string palette)
         {
-            if (original != null) CopyPalette(original, palette);
+            ThemeDocument reference;
+            string key = Name == "Blurple Studio" ? "Discord" : Name == "Hell" || Name == "Dunkel" ? "System" : Name;
+            if (CatalogId == null && References.Value.TryGetValue(key, out reference))
+                CopyPalette(reference, palette);
+            else if (original != null) CopyPalette(original, palette);
+        }
+
+        internal static string AppForName(string name)
+        {
+            if (name.StartsWith("Radwetter", StringComparison.OrdinalIgnoreCase)) return "radwetter";
+            if (name.StartsWith("Weltblick", StringComparison.OrdinalIgnoreCase)) return "weltblick";
+            if (name.StartsWith("Mein Kartenarchiv", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("Kartenarchiv", StringComparison.OrdinalIgnoreCase)) return "kartenarchiv";
+            return null;
+        }
+
+        internal static List<ThemeDocument> LoadEditorPresets()
+        {
+            var presets = LoadPresets();
+            presets[0].Name = "Discord";
+            foreach (var preset in presets)
+                foreach (string palette in Palettes) preset.ResetPalette(palette);
+            presets.AddRange(LoadCatalog());
+            return presets;
+        }
+
+        private static List<ThemeDocument> LoadCatalog()
+        {
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("catalog.json"))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+                return ((IList)Object(Json.DeserializeObject(reader.ReadToEnd()))["themes"]).Cast<object>()
+                    .Select(item => {
+                        var theme = ReadObject(item, null, null, "Theme");
+                        theme.CatalogId = (string)Object(item)["id"];
+                        theme.original = theme.Copy(theme.Name);
+                        return theme;
+                    }).ToList();
         }
 
         internal static List<ThemeDocument> LoadPresets(string resource = "presets.json")
@@ -240,6 +282,8 @@ namespace DesignEditor
             foreach (object item in entries)
             {
                 var theme = ReadObject(item, null, null, "Theme");
+                theme.CatalogId = Property(Object(item), "catalogId") as string;
+                theme.PreviewApp = Property(Object(item), "previewApp") as string;
                 object savedOriginal = Property(Object(item), "reset");
                 if (savedOriginal != null)
                 {
@@ -280,6 +324,15 @@ namespace DesignEditor
                     radwetter.original = preset.Copy(preset.Name);
                 }
             }
+            if (!(revision is int) || (int)revision < 3)
+            {
+                var discord = library.FirstOrDefault(entry => entry.Name == "Blurple Studio");
+                if (discord != null) discord.Name = "Discord";
+                library.AddRange(LoadCatalog());
+            }
+            string catalogId = Property(value, "selectedCatalogId") as string;
+            if (catalogId != null)
+                selected = library.FindIndex(theme => theme.CatalogId == catalogId);
             return library;
         }
 
@@ -348,9 +401,12 @@ namespace DesignEditor
             var values = entries.Select(theme => {
                 var entry = theme.ToObject(null);
                 entry["reset"] = (theme.original ?? theme).ToObject(null);
+                if (theme.CatalogId != null) entry["catalogId"] = theme.CatalogId;
+                if (theme.PreviewApp != null) entry["previewApp"] = theme.PreviewApp;
                 return entry;
             });
-            return Json.Serialize(new { presetRevision = 2, selected = selected, entries = values.ToArray() });
+            string selectedCatalogId = selected >= 0 && selected < entries.Count ? entries[selected].CatalogId : null;
+            return Json.Serialize(new { presetRevision = 3, selected = selected, selectedCatalogId = selectedCatalogId, entries = values.ToArray() });
         }
 
         internal static void Save(string path, string content)

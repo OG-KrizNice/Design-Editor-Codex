@@ -42,9 +42,13 @@ The editor runs locally with a German interface. It stores the library in `%LOCA
 
 ## Build und Format / Build and format
 
-Seit **1.3.2** rendert **App-Vorschau** die eingebundenen Original-Oberflächen von Radwetter, Weltblick und Mein Kartenarchiv mit lokalen Beispieldaten. **Android** zeigt das schmale Web-Layout. **Automatisch** wählt die App zur Theme-Vorlage. Über **Farbkachel → Bildschirmpipette** übernimmst du Farben vom Desktop oder aus anderen Fenstern. Die Radwetter-Vorlage enthält die aktuellen Farben für inaktive Tabs.
+Ab **1.4.0** umfasst der Windows-Editor 45 Canva-Paletten mit deutschen Namen und je einer hellen und dunklen Variante. Eigene Themes bleiben in der Sammlung. **Palette zurücksetzen** stellt für die benannten Vorlagen die gewählte Referenzpalette samt Verlauf wieder her. Die jeweils andere Palette behält ihre Änderungen.
 
-In **1.3.2**, **App-Vorschau** renders the bundled Radwetter, Weltblick, and Mein Kartenarchiv interfaces with local sample data. **Android** selects a narrow web viewport. **Automatisch** follows the selected preset. Open a color swatch and choose **Bildschirmpipette** to pick a color from the desktop or another window. The Radwetter preset includes the current inactive tab colors.
+Version **1.4.0** adds 45 Canva palettes with German names and both light and dark variants to the Windows editor. Custom themes remain in your collection. **Palette zurücksetzen** restores the selected reference palette and gradient for named presets while keeping edits to the other palette.
+
+**App-Vorschau** zeigt die eingebundenen Original-Oberflächen von Radwetter, Weltblick und Mein Kartenarchiv mit lokalen Beispieldaten. **Automatisch** folgt der jeweiligen App-Vorlage und zeigt die Canva-Paletten in Mein Kartenarchiv. **Android** zeigt das schmale Web-Layout. Über **Farbkachel → Bildschirmpipette** kannst du Farben aus anderen Fenstern übernehmen.
+
+**App-Vorschau** renders the bundled Radwetter, Weltblick, and Mein Kartenarchiv interfaces with local sample data. **Automatisch** follows the app preset and previews Canva palettes in Mein Kartenarchiv. **Android** selects a narrow web viewport. To pick a color from another window, open a swatch and choose **Bildschirmpipette**.
 
 Windows PowerShell and Node.js are used to build the executable with the Windows .NET Framework compiler.
 

@@ -29,10 +29,13 @@ try {
                 $changed = $code.Replace($anchor, 'function apply() { const live = window.designEditorTheme;').
                     Replace("const resolved = state.modes", "const resolved = live?.mode || (state.modes").
                     Replace(": state.modes;", ": state.modes);").
-                    Replace('const design = active?.theme || builtIn;', 'const design = live || active?.theme || builtIn;').
+                    Replace('const design = active?.theme', 'const design = live || active?.theme').
                     Replace('Boolean(active)', 'Boolean(live || active)').
                     Replace('active ? colors.text', '(live || active) ? colors.text')
                 $register = $changed.LastIndexOf('  render();', [StringComparison]::Ordinal)
+                if (!$changed.Contains('const design = live ||') -or !$changed.Contains('const resolved = live?.mode ||')) {
+                    throw "Die Radwetter-Vorschau konnte ihre Palette nicht mit der aktuellen App verbinden."
+                }
             } else {
                 $anchor = 'effectiveTheme(current(),state.override,darkQuery.matches)'
                 $changed = $code.Replace($anchor, 'effectiveTheme(window.designEditorTheme || current(),window.designEditorTheme ? null : state.override,darkQuery.matches)')

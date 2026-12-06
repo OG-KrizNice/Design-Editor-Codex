@@ -16,9 +16,9 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Design-Editor")]
 [assembly: AssemblyProduct("Design-Editor")]
-[assembly: AssemblyVersion("1.3.2.0")]
-[assembly: AssemblyFileVersion("1.3.2.0")]
-[assembly: AssemblyInformationalVersion("1.3.2")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyInformationalVersion("1.4.0")]
 
 namespace DesignEditor
 {
@@ -98,8 +98,9 @@ namespace DesignEditor
         internal EditorForm(string path)
         {
             libraryPath = path;
-            entries = ThemeDocument.LoadPresets();
+            entries = ThemeDocument.LoadEditorPresets();
             baseline = entries.First(theme => theme.Name == "System").Copy("Neues Theme");
+            selected = entries.FindIndex(theme => theme.Name == "System");
             Text = "Design-Editor";
             ClientSize = new Size(1160, 770);
             MinimumSize = new Size(920, 600);
@@ -361,7 +362,11 @@ namespace DesignEditor
             try
             {
                 if (File.Exists(libraryPath))
+                {
                     entries = ThemeDocument.ReadLibrary(File.ReadAllText(libraryPath), out selected);
+                    if (selected < 0 || selected >= entries.Count)
+                        selected = entries.FindIndex(theme => theme.Name == "System");
+                }
             }
             catch (Exception ex)
             {
@@ -708,11 +713,9 @@ namespace DesignEditor
             if (previewApp.SelectedIndex == 2) return "radwetter";
             if (previewApp.SelectedIndex == 3) return "weltblick";
             if (previewApp.SelectedIndex == 4) return "kartenarchiv";
-            if (theme.Name.StartsWith("Radwetter", StringComparison.OrdinalIgnoreCase)) return "radwetter";
-            if (theme.Name.StartsWith("Weltblick", StringComparison.OrdinalIgnoreCase)) return "weltblick";
-            if (hasMapPreview && (theme.Name.StartsWith("Mein Kartenarchiv", StringComparison.OrdinalIgnoreCase)
-                || theme.Name.StartsWith("Kartenarchiv", StringComparison.OrdinalIgnoreCase))) return "kartenarchiv";
-            return null;
+            string app = theme.PreviewApp ?? ThemeDocument.AppForName(theme.Name);
+            if (app == null && theme.CatalogId != null && hasMapPreview) app = "kartenarchiv";
+            return app != null && AppPreview.Includes(app) ? app : null;
         }
 
         private async void RenderLiveApp()
