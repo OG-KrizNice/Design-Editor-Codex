@@ -138,7 +138,7 @@ namespace DesignEditor
             return ThemeDocument.Read(serializer.Serialize(document), "light", baseline, url.IdnHost);
         }
 
-        private static string FindBrowser()
+        internal static string FindBrowser()
         {
             string[] programs = { "ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA" };
             foreach (string browser in new[] { "msedge.exe", "chrome.exe" })
@@ -161,7 +161,7 @@ namespace DesignEditor
             return null;
         }
 
-        private static void RemoveProfile(string profile)
+        internal static void RemoveProfile(string profile)
         {
             string full = Path.GetFullPath(profile);
             string temporary = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
@@ -172,11 +172,18 @@ namespace DesignEditor
             catch (UnauthorizedAccessException) { }
         }
 
-        private sealed class DevTools : IDisposable
+        internal sealed class DevTools : IDisposable
         {
             private readonly ClientWebSocket socket = new ClientWebSocket();
-            private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 256 * 1024 };
+            private readonly JavaScriptSerializer json;
+            private readonly int maxResponse;
             private int id;
+
+            internal DevTools(int maxResponse = 256 * 1024)
+            {
+                this.maxResponse = maxResponse;
+                json = new JavaScriptSerializer { MaxJsonLength = maxResponse };
+            }
 
             internal async Task ConnectAsync(Process browser, string profile, CancellationToken cancellation)
             {
@@ -229,7 +236,7 @@ namespace DesignEditor
                             if (chunk.MessageType == WebSocketMessageType.Close)
                                 throw new InvalidOperationException("Der Browser hat die Farbaufnahme geschlossen.");
                             message.Write(buffer.Array, 0, chunk.Count);
-                            if (message.Length > 256 * 1024) throw new InvalidOperationException("Die Browserantwort ist zu groß.");
+                            if (message.Length > maxResponse) throw new InvalidOperationException("Die Browserantwort ist zu groß.");
                         } while (!chunk.EndOfMessage);
                         var result = json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(message.ToArray()));
                         object responseId;

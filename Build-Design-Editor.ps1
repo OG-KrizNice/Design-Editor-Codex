@@ -1,6 +1,7 @@
 param(
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'Release'),
-    [switch]$Verify
+    [switch]$Verify,
+    [string]$PreviewProjects = (Split-Path -Parent $PSScriptRoot)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +11,7 @@ $out = [IO.Path]::GetFullPath($OutputDirectory)
 $source = Join-Path $PSScriptRoot 'native'
 $icon = Join-Path $PSScriptRoot 'icon.ico'
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('DesignEditor-' + [guid]::NewGuid().ToString('N') + '.json')
+$previewArchive = [IO.Path]::ChangeExtension($temporary, '.zip')
 
 Push-Location $PSScriptRoot
 try {
@@ -18,10 +20,14 @@ try {
     [IO.File]::WriteAllText($temporary, $presets, [Text.UTF8Encoding]::new($false))
     $options = @('/nologo', '/optimize+', '/utf8output', '/codepage:65001',
         '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Net.Http.dll',
+        '/r:System.IO.Compression.dll',
         "/resource:$temporary,presets.json", "/win32icon:$icon",
         "/resource:$(Join-Path $source 'website-colors.js'),website-colors.js",
         "/resource:$(Join-Path $source 'weltblick-presets-before-unification.json'),weltblick-presets-before-unification.json",
-        (Join-Path $source 'ThemeDocument.cs'), (Join-Path $source 'WebsiteImporter.cs'), (Join-Path $source 'Program.cs'))
+        (Join-Path $source 'ThemeDocument.cs'), (Join-Path $source 'WebsiteImporter.cs'),
+        (Join-Path $source 'AppPreview.cs'), (Join-Path $source 'Program.cs'))
+    & (Join-Path $PSScriptRoot 'Build-App-Preview.ps1') -Projects $PreviewProjects -Archive $previewArchive
+    if ([IO.File]::Exists($previewArchive)) { $options = @("/resource:$previewArchive,app-previews.zip") + $options }
     $application = Join-Path $out 'Design-Editor.exe'
     & $compiler '/target:winexe' "/out:$application" @options
     if ($LASTEXITCODE -ne 0) { throw 'Der Windows-Build ist fehlgeschlagen.' }
@@ -37,4 +43,5 @@ try {
 finally {
     Pop-Location
     if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    if ([IO.File]::Exists($previewArchive)) { [IO.File]::Delete($previewArchive) }
 }

@@ -86,3 +86,27 @@ test("Weltblick erscheint mit beiden Paletten genau einmal", () => {
   assert.equal(matches[0].palettes.light.primary, "#225942");
   assert.equal(matches[0].palettes.dark.primary, "#a2dfb6");
 });
+
+test("Inaktive Tabfarben werden importiert und ältere Paletten bleiben gültig", () => {
+  const theme = createTheme();
+  delete theme.palettes.light.inactiveTab;
+  delete theme.palettes.light.onInactiveTab;
+  theme.palettes.dark.inactiveTab = "#16384a";
+  theme.palettes.dark.onInactiveTab = "#fee5bf";
+  const parsed = parseTheme(JSON.stringify(theme));
+  assert.equal(parsed.palettes.light.inactiveTab, theme.palettes.light.navigationBar);
+  assert.equal(parsed.palettes.light.onInactiveTab, theme.palettes.light.onNavigationBar);
+  assert.equal(parsed.palettes.dark.inactiveTab, "#16384a");
+  assert.equal(parsed.palettes.dark.onInactiveTab, "#fee5bf");
+  theme.palettes.dark.inactiveTab = "orange";
+  assert.throws(() => parseTheme(JSON.stringify(theme)), /inactiveTab/);
+});
+
+test("Radwetter exportiert die aktuellen hellen Tabfarben und lässt dunkle Tabs transparent", () => {
+  const radwetter = createPresets().find(theme => theme.name === "Radwetter");
+  const exported = exportTheme(radwetter, "dark");
+  assert.equal(exported.palettes.light.inactiveTab, "#dce1d7");
+  assert.equal(exported.palettes.light.onInactiveTab, "#8d9d7d");
+  assert.equal(Object.hasOwn(exported.palettes.dark, "inactiveTab"), false);
+  assert.equal(parseTheme(JSON.stringify(exported)).palettes.dark.inactiveTab, "transparent");
+});

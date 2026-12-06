@@ -28,7 +28,7 @@ namespace DesignEditor
     {
         internal static readonly string[] Keys = {
             "background", "surface", "raised", "line", "primary", "text", "muted", "focus", "error",
-            "onPrimary", "statusBar", "onStatusBar", "navigationBar", "onNavigationBar"
+            "onPrimary", "statusBar", "onStatusBar", "navigationBar", "onNavigationBar", "inactiveTab", "onInactiveTab"
         };
         internal static readonly string[] Palettes = { "light", "dark" };
         private static readonly string[] Modes = { "light", "dark", "system" };
@@ -125,9 +125,11 @@ namespace DesignEditor
                 }
                 if (count == 0) throw new FormatException("Die Datei enthält keine unterstützten Farbwerte.");
                 if (flat.ContainsKey("surface"))
-                    result.Colors[palette]["statusBar"] = result.Colors[palette]["navigationBar"] = result.Colors[palette]["surface"];
+                    result.Colors[palette]["statusBar"] = result.Colors[palette]["navigationBar"] =
+                        result.Colors[palette]["inactiveTab"] = result.Colors[palette]["surface"];
                 if (flat.ContainsKey("text"))
-                    result.Colors[palette]["onStatusBar"] = result.Colors[palette]["onNavigationBar"] = result.Colors[palette]["text"];
+                    result.Colors[palette]["onStatusBar"] = result.Colors[palette]["onNavigationBar"] =
+                        result.Colors[palette]["onInactiveTab"] = result.Colors[palette]["text"];
                 result.Gradients.Remove(palette);
                 return result;
             }
@@ -141,7 +143,14 @@ namespace DesignEditor
             foreach (string kind in Palettes)
             {
                 var colors = Object(Property(palettes, kind));
-                theme.Colors.Add(kind, Keys.ToDictionary(key => key, key => ReadColor(Property(colors, key))));
+                var paletteColors = Keys.Take(14).ToDictionary(key => key, key => ReadColor(Property(colors, key)));
+                paletteColors["inactiveTab"] = Equals(Property(colors, "inactiveTab"), "transparent") ||
+                    (!colors.ContainsKey("inactiveTab") && name == "Radwetter" && kind == "dark")
+                    ? Color.Transparent : colors.ContainsKey("inactiveTab")
+                    ? ReadColor(colors["inactiveTab"]) : paletteColors["navigationBar"];
+                paletteColors["onInactiveTab"] = colors.ContainsKey("onInactiveTab")
+                    ? ReadColor(colors["onInactiveTab"]) : paletteColors["onNavigationBar"];
+                theme.Colors.Add(kind, paletteColors);
                 if (gradients != null && gradients.ContainsKey(kind))
                     theme.Gradients.Add(kind, ReadGradient(gradients[kind]));
             }
@@ -152,8 +161,9 @@ namespace DesignEditor
         {
             var data = new Dictionary<string, object> {
                 { "version", 1 }, { "name", Name }, { "mode", Mode },
-                { "palettes", Colors.ToDictionary(pair => pair.Key,
-                    pair => pair.Value.ToDictionary(color => color.Key, color => ColorHex(color.Value))) }
+                { "palettes", Colors.ToDictionary(pair => pair.Key, pair => pair.Value
+                    .Where(color => exportPalette == null || color.Key != "inactiveTab" || color.Value.A != 0)
+                    .ToDictionary(color => color.Key, color => color.Value.A == 0 ? "transparent" : ColorHex(color.Value))) }
             };
             if (Gradients.Count > 0)
                 data["gradients"] = Gradients.ToDictionary(pair => pair.Key, pair => new {
@@ -254,6 +264,22 @@ namespace DesignEditor
             object revision = Property(value, "presetRevision");
             if (!(revision is int) || (int)revision < 1)
                 UpgradeStoredPresets(library, ref selected);
+            if (!(revision is int) || (int)revision < 2)
+            {
+                var radwetter = library.FirstOrDefault(entry => entry.Name == "Radwetter");
+                if (radwetter != null)
+                {
+                    var preset = LoadPresets().Single(entry => entry.Name == "Radwetter");
+                    foreach (string mode in Palettes)
+                    {
+                        var colors = radwetter.Colors[mode];
+                        foreach (var pair in new[] { new[] { "inactiveTab", "navigationBar" }, new[] { "onInactiveTab", "onNavigationBar" } })
+                            if (colors[pair[0]].ToArgb() == preset.Colors[mode][pair[1]].ToArgb())
+                                colors[pair[0]] = preset.Colors[mode][pair[0]];
+                    }
+                    radwetter.original = preset.Copy(preset.Name);
+                }
+            }
             return library;
         }
 
@@ -324,7 +350,7 @@ namespace DesignEditor
                 entry["reset"] = (theme.original ?? theme).ToObject(null);
                 return entry;
             });
-            return Json.Serialize(new { presetRevision = 1, selected = selected, entries = values.ToArray() });
+            return Json.Serialize(new { presetRevision = 2, selected = selected, entries = values.ToArray() });
         }
 
         internal static void Save(string path, string content)

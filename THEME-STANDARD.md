@@ -14,6 +14,8 @@
 
 Die neun bisherigen Farbschlüssel stehen zusätzlich auf oberster Ebene. Der Editor schreibt dort die im Exportzeitpunkt sichtbare Palette. Altversionen von Bing-Archiv und YT-Playlist-Archiv ignorieren die übrigen Felder und lesen diese neun Werte. Neue Leser verwenden bei einer versionierten Datei die beiden Paletten und den Modus. Sie dürfen Altdateien mit flachen Farben weiterhin als einzelne Palette lesen.
 
+Die optionalen Palettenfarben `inactiveTab` und `onInactiveTab` setzen Fläche und Text inaktiver Tabs in Radwetter. Aktive Tabs verwenden weiterhin `primary` und `onPrimary`. Bei einem älteren Theme ohne Tabfarben zeigt Radwetter seine bisherige Darstellung.
+
 Optionale Felder sind `name` mit bis zu 60 Zeichen sowie `gradients` mit einem Kopfzeilenverlauf für `light`, `dark` oder beide Paletten. Ein Verlauf enthält `angle` als ganzzahligen CSS-Winkel von 0 bis 359 und `stops` als zwei bis fünf Einträge mit `color` und der ganzzahligen Prozentposition `at`. Positionen beginnen bei 0, steigen strikt und enden bei 100. Ohne passenden Verlauf bleibt die Kopfzeile einfarbig. Statusleiste und Systemnavigation behalten ihre eigenen Farben.
 
 Importe werden als benannte Einträge zur lokalen Sammlung hinzugefügt. Die App speichert die aktive Auswahl und zeigt ein × neben jedem entfernbaren Import. Beim Entfernen der aktiven Palette wählt sie einen verbleibenden Eintrag oder den Systemmodus. Die App speichert Auswahl und Sammlung zusammen und behält ältere Theme- und App-Daten.

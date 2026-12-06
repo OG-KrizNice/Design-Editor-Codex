@@ -10,22 +10,27 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Design-Editor")]
 [assembly: AssemblyProduct("Design-Editor")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
-[assembly: AssemblyInformationalVersion("1.2.0")]
+[assembly: AssemblyVersion("1.3.2.0")]
+[assembly: AssemblyFileVersion("1.3.2.0")]
+[assembly: AssemblyInformationalVersion("1.3.2")]
 
 namespace DesignEditor
 {
     internal static class Program
     {
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
         [STAThread]
         private static void Main()
         {
+            SetProcessDPIAware();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -48,7 +53,8 @@ namespace DesignEditor
         private static readonly string[] Names = {
             "Hintergrund", "Flächen", "Eingaben und Karten", "Umrandung", "Akzent", "Text", "Sekundärtext",
             "Tastaturfokus", "Fehlertext", "Text auf Akzent", "Android-Statusleiste", "Symbole in der Statusleiste",
-            "Android-Systemnavigation", "Symbole in der Systemnavigation"
+            "Android-Systemnavigation", "Symbole in der Systemnavigation",
+            "Inaktive Tab-Fläche", "Inaktiver Tab-Text"
         };
         private static readonly string[] ModeIds = { "light", "dark", "system" };
         private static readonly string[] ViewIds = { "desktop", "android", "browser" };
@@ -69,6 +75,16 @@ namespace DesignEditor
         private readonly OptionPicker mode;
         private readonly OptionPicker editPalette;
         private readonly OptionPicker device;
+        private readonly OptionPicker previewApp;
+        private readonly bool hasAppPreview = AppPreview.Available;
+        private readonly bool hasMapPreview = AppPreview.Includes("kartenarchiv");
+        private readonly System.Windows.Forms.Timer previewTimer = new System.Windows.Forms.Timer { Interval = 180 };
+        private readonly CancellationTokenSource previewLifetime = new CancellationTokenSource();
+        private AppPreview appPreview;
+        private string requestedApp;
+        private int previewRevision;
+        private bool previewBusy;
+        private bool closeAfterPreview;
         private readonly CheckBox gradientEnabled = new CheckBox();
         private readonly NumericUpDown angle = new NumericUpDown();
         private readonly FlowLayoutPanel stops = new FlowLayoutPanel();
@@ -196,7 +212,7 @@ namespace DesignEditor
                 var row = Row();
                 var caption = new Label { Text = Names[i], Width = 147, Height = 30, TextAlign = ContentAlignment.MiddleLeft };
                 row.Controls.Add(caption);
-                var swatch = new HexColorInput(Names[i], ControlColor, Foreground);
+                var swatch = new HexColorInput(Names[i], ControlColor, Foreground, key == "inactiveTab");
                 swatch.ValueChanged += delegate {
                     if (updating) return;
                     theme.Colors[palette][key] = swatch.Value;
@@ -209,10 +225,11 @@ namespace DesignEditor
             }
             controls.Controls.Add(Button("Palette zurücksetzen", ResetPalette));
 
-            var stage = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4,
+            var stage = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5,
                 Padding = new Padding(12), BackColor = Panel };
             stage.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
             stage.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            stage.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             stage.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             stage.RowStyles.Add(new RowStyle(SizeType.Absolute, 77));
             content.Controls.Add(stage, 2, 0);
@@ -227,6 +244,19 @@ namespace DesignEditor
             options.Controls.Add(Heading("Ansicht", 9));
             options.Controls.Add(device);
             stage.Controls.Add(options, 0, 1);
+            var previewOptions = Row();
+            previewOptions.Controls.Add(Heading("App-Vorschau", 9));
+            string[] targets = hasAppPreview
+                ? (hasMapPreview ? new[] { "Automatisch", "Beispiel", "Radwetter", "Weltblick", "Mein Kartenarchiv" }
+                    : new[] { "Automatisch", "Beispiel", "Radwetter", "Weltblick" })
+                : new[] { "Beispiel" };
+            previewApp = Choice("App-Vorschau", targets);
+            previewApp.Width = 155;
+            previewApp.SelectedIndex = 0;
+            previewOptions.Controls.Add(previewApp);
+            stage.Controls.Add(previewOptions, 0, 2);
+            previewApp.SelectedIndexChanged += delegate { if (!updating) Render(); };
+            previewTimer.Tick += delegate { RenderLiveApp(); };
             device.SelectedIndex = 0;
             device.SelectedIndexChanged += delegate { if (!updating) Render(); };
             mode.SelectedIndexChanged += delegate {
@@ -237,10 +267,10 @@ namespace DesignEditor
             };
             preview.Dock = DockStyle.Fill;
             preview.AccessibleName = "Beispielansicht für das gewählte Theme";
-            stage.Controls.Add(preview, 0, 2);
+            stage.Controls.Add(preview, 0, 3);
             contrastText.Dock = DockStyle.Fill;
             contrastText.Padding = new Padding(1, 8, 1, 0);
-            stage.Controls.Add(contrastText, 0, 3);
+            stage.Controls.Add(contrastText, 0, 4);
             status.Dock = DockStyle.Fill;
             status.TextAlign = ContentAlignment.MiddleLeft;
             shell.Controls.Add(status, 0, 2);
@@ -250,12 +280,30 @@ namespace DesignEditor
             timer.Tick += delegate { if (theme.Mode == "system" && Resolve() != palette) RefreshControls(); };
             timer.Start();
             FormClosing += delegate(object sender, FormClosingEventArgs e) {
-                if (websiteImport == null || e.CloseReason == CloseReason.WindowsShutDown) return;
-                e.Cancel = true;
-                closeAfterImport = true;
-                websiteImport.Cancel();
+                if (e.CloseReason == CloseReason.WindowsShutDown) return;
+                if (websiteImport != null)
+                {
+                    e.Cancel = true;
+                    closeAfterImport = true;
+                    websiteImport.Cancel();
+                }
+                if (previewBusy)
+                {
+                    e.Cancel = true;
+                    closeAfterPreview = true;
+                    previewLifetime.Cancel();
+                }
             };
-            FormClosed += delegate { timer.Dispose(); };
+            FormClosed += delegate {
+                timer.Dispose();
+                previewTimer.Dispose();
+                previewLifetime.Cancel();
+                if (!previewBusy)
+                {
+                    if (appPreview != null) appPreview.Dispose();
+                    previewLifetime.Dispose();
+                }
+            };
         }
 
         private static FlowLayoutPanel Column()
@@ -631,7 +679,16 @@ namespace DesignEditor
             var colors = theme.Colors[palette];
             HeaderGradient gradient;
             theme.Gradients.TryGetValue(palette, out gradient);
-            preview.ShowTheme(colors, gradient, ViewIds[Math.Max(0, device.SelectedIndex)]);
+            string app = PreviewTarget();
+            previewRevision++;
+            previewTimer.Stop();
+            if (app == null) preview.ShowTheme(colors, gradient, ViewIds[Math.Max(0, device.SelectedIndex)]);
+            else
+            {
+                if (requestedApp != app) preview.ShowWaiting("App-Vorschau wird geladen …");
+                previewTimer.Start();
+            }
+            requestedApp = app;
             var checks = new[] {
                 Check(colors, "Text", "text", "surface", 4.5),
                 Check(colors, "Sekundärtext", "muted", "surface", 4.5),
@@ -639,14 +696,81 @@ namespace DesignEditor
                 Check(colors, "Fokus", "focus", "surface", 3),
                 Check(colors, "Fehlertext", "error", "surface", 4.5),
                 Check(colors, "Statusleiste", "onStatusBar", "statusBar", 3),
-                Check(colors, "Navigation", "onNavigationBar", "navigationBar", 3)
+                Check(colors, "Navigation", "onNavigationBar", "navigationBar", 3),
+                Check(colors, "Inaktiver Tab", "onInactiveTab", "inactiveTab", 4.5)
             };
             contrastText.Text = "Kontrast\r\n" + String.Join("  ·  ", checks);
         }
 
+        private string PreviewTarget()
+        {
+            if (!hasAppPreview || previewApp.SelectedIndex == 1) return null;
+            if (previewApp.SelectedIndex == 2) return "radwetter";
+            if (previewApp.SelectedIndex == 3) return "weltblick";
+            if (previewApp.SelectedIndex == 4) return "kartenarchiv";
+            if (theme.Name.StartsWith("Radwetter", StringComparison.OrdinalIgnoreCase)) return "radwetter";
+            if (theme.Name.StartsWith("Weltblick", StringComparison.OrdinalIgnoreCase)) return "weltblick";
+            if (hasMapPreview && (theme.Name.StartsWith("Mein Kartenarchiv", StringComparison.OrdinalIgnoreCase)
+                || theme.Name.StartsWith("Kartenarchiv", StringComparison.OrdinalIgnoreCase))) return "kartenarchiv";
+            return null;
+        }
+
+        private async void RenderLiveApp()
+        {
+            previewTimer.Stop();
+            if (previewBusy || requestedApp == null) return;
+            previewBusy = true;
+            string target = requestedApp, mode = palette, json = theme.Export(palette);
+            bool narrow = device.SelectedIndex == 1;
+            int revision = previewRevision;
+            if (appPreview == null) appPreview = new AppPreview();
+            var renderer = appPreview;
+            Bitmap result = null;
+            bool failed = false;
+            using (var time = CancellationTokenSource.CreateLinkedTokenSource(previewLifetime.Token))
+            {
+                time.CancelAfter(TimeSpan.FromSeconds(15));
+                try
+                {
+                    result = await Task.Run(() => renderer.RenderAsync(target, mode, json, narrow, time.Token))
+                        .ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    renderer.Dispose();
+                    failed = true;
+                }
+            }
+            try
+            {
+                Invoke(new Action(() => {
+                    previewBusy = false;
+                    if (failed) appPreview = null;
+                    if (closeAfterPreview) { Close(); return; }
+                    if (revision == previewRevision)
+                    {
+                        if (result != null)
+                        {
+                            preview.ShowActual(result);
+                            result = null;
+                        }
+                        else preview.ShowWaiting("App-Vorschau nicht verfügbar. Edge oder Chrome prüfen.");
+                    }
+                    else if (requestedApp != null) previewTimer.Start();
+                }));
+            }
+            catch (InvalidOperationException)
+            {
+                if (!failed) renderer.Dispose();
+                previewLifetime.Dispose();
+            }
+            finally { if (result != null) result.Dispose(); }
+        }
+
         private static string Check(Dictionary<string, Color> colors, string label, string ink, string surface, double minimum)
         {
-            double ratio = PreviewSurface.Contrast(colors[ink], colors[surface]);
+            Color fill = colors[surface].A == 0 ? colors["navigationBar"] : colors[surface];
+            double ratio = PreviewSurface.Contrast(colors[ink], fill);
             return label + " " + ratio.ToString("0.0") + ":1" + (ratio < minimum ? " (niedrig)" : "");
         }
     }
@@ -655,12 +779,13 @@ namespace DesignEditor
     {
         private readonly Button swatch;
         private readonly TextBox input;
+        private readonly ContextMenuStrip colorMenu = new ContextMenuStrip();
         private readonly Color foreground;
         private Color current;
         private bool updating;
         internal event EventHandler ValueChanged;
 
-        internal HexColorInput(string label, Color background, Color foreground)
+        internal HexColorInput(string label, Color background, Color foreground, bool allowTransparency = false)
         {
             this.foreground = foreground;
             Size = new Size(111, 30);
@@ -675,6 +800,12 @@ namespace DesignEditor
             input.TextChanged += delegate {
                 if (updating) return;
                 string text = input.Text.Trim();
+                if (allowTransparency && String.Equals(text, "transparent", StringComparison.OrdinalIgnoreCase))
+                {
+                    input.ForeColor = foreground;
+                    Apply(Color.Transparent, false);
+                    return;
+                }
                 if (text.StartsWith("#", StringComparison.Ordinal)) text = text.Substring(1);
                 int channels;
                 if (text.Length != 6 || !Int32.TryParse(text, NumberStyles.AllowHexSpecifier,
@@ -692,10 +823,43 @@ namespace DesignEditor
                 Value = current;
                 e.SuppressKeyPress = true;
             };
-            swatch.Click += delegate {
+            colorMenu.Items.Add("Farbdialog öffnen", null, delegate {
                 using (var dialog = new ColorDialog { FullOpen = true, Color = current })
                     if (dialog.ShowDialog(FindForm()) == DialogResult.OK && !IsDisposed) Apply(dialog.Color, true);
-            };
+            });
+            colorMenu.Items.Add("Bildschirmpipette", null, delegate { BeginInvoke(new Action(PickScreenColor)); });
+            swatch.AccessibleDescription = "Öffnet Farbwahl und Bildschirmpipette.";
+            swatch.Click += delegate { colorMenu.Show(swatch, new Point(0, swatch.Height)); };
+        }
+
+        private void PickScreenColor()
+        {
+            Form owner = FindForm();
+            try
+            {
+                Rectangle desktop = SystemInformation.VirtualScreen;
+                using (var pixels = new Bitmap(desktop.Width, desktop.Height))
+                {
+                    using (var screen = Graphics.FromImage(pixels))
+                        screen.CopyFromScreen(desktop.Location, Point.Empty, desktop.Size);
+                    using (var picker = new ScreenColorPicker(desktop, pixels))
+                        if (picker.ShowDialog(owner) == DialogResult.OK && !IsDisposed)
+                            Apply(picker.SelectedColor, true);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is System.ComponentModel.Win32Exception || ex is System.Runtime.InteropServices.ExternalException ||
+                    ex is ArgumentException)) throw;
+                MessageBox.Show(owner, "Der Bildschirm konnte nicht aufgenommen werden.", "Bildschirmpipette",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) colorMenu.Dispose();
+            base.Dispose(disposing);
         }
 
         internal Color Value
@@ -704,11 +868,11 @@ namespace DesignEditor
             set
             {
                 current = value;
-                swatch.BackColor = value;
+                swatch.BackColor = value.A == 0 ? BackColor : value;
                 updating = true;
                 try
                 {
-                    input.Text = ThemeDocument.ColorHex(value);
+                    input.Text = value.A == 0 ? "transparent" : ThemeDocument.ColorHex(value);
                     input.ForeColor = foreground;
                 }
                 finally { updating = false; }
@@ -719,8 +883,48 @@ namespace DesignEditor
         {
             bool changed = current.ToArgb() != color.ToArgb();
             if (normalize) Value = color;
-            else { current = color; swatch.BackColor = color; }
+            else { current = color; swatch.BackColor = color.A == 0 ? BackColor : color; }
             if (changed && ValueChanged != null) ValueChanged(this, EventArgs.Empty);
+        }
+    }
+
+    internal sealed class ScreenColorPicker : Form
+    {
+        private readonly Bitmap pixels;
+        internal Color SelectedColor { get; private set; }
+
+        internal ScreenColorPicker(Rectangle desktop, Bitmap snapshot)
+        {
+            pixels = snapshot;
+            AutoScaleMode = AutoScaleMode.None;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            Bounds = desktop;
+            TopMost = true;
+            ShowInTaskbar = false;
+            KeyPreview = true;
+            DoubleBuffered = true;
+            Cursor = Cursors.Cross;
+            Text = "Bildschirmpipette";
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.DrawImageUnscaled(pixels, 0, 0);
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right) { DialogResult = DialogResult.Cancel; return; }
+            if (e.Button != MouseButtons.Left || !new Rectangle(Point.Empty, pixels.Size).Contains(e.Location)) return;
+            SelectedColor = pixels.GetPixel(e.X, e.Y);
+            DialogResult = DialogResult.OK;
+        }
+
+        protected override bool ProcessCmdKey(ref Message message, Keys key)
+        {
+            if (key == Keys.Escape) { DialogResult = DialogResult.Cancel; return true; }
+            return base.ProcessCmdKey(ref message, key);
         }
     }
 
@@ -777,6 +981,9 @@ namespace DesignEditor
         private Dictionary<string, Color> colors;
         private HeaderGradient gradient;
         private string device;
+        private Bitmap screenshot;
+        private string waiting;
+        internal bool HasActualPreview { get { return screenshot != null; } }
 
         internal PreviewSurface()
         {
@@ -787,10 +994,38 @@ namespace DesignEditor
 
         internal void ShowTheme(Dictionary<string, Color> palette, HeaderGradient header, string view)
         {
+            SetScreenshot(null);
+            waiting = null;
             colors = palette;
             gradient = header;
             device = view;
             Invalidate();
+        }
+
+        internal void ShowWaiting(string message)
+        {
+            SetScreenshot(null);
+            waiting = message;
+            Invalidate();
+        }
+
+        internal void ShowActual(Bitmap image)
+        {
+            waiting = null;
+            SetScreenshot(image);
+            Invalidate();
+        }
+
+        private void SetScreenshot(Bitmap next)
+        {
+            if (screenshot != null) screenshot.Dispose();
+            screenshot = next;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) SetScreenshot(null);
+            base.Dispose(disposing);
         }
 
         private static double Linear(double value)
@@ -830,6 +1065,18 @@ namespace DesignEditor
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
+            if (screenshot != null)
+            {
+                double scale = Math.Min((double)Width / screenshot.Width, (double)Height / screenshot.Height);
+                int w = (int)(screenshot.Width * scale), h = (int)(screenshot.Height * scale);
+                e.Graphics.DrawImage(screenshot, (Width - w) / 2, (Height - h) / 2, w, h);
+                return;
+            }
+            if (waiting != null)
+            {
+                Say(e.Graphics, waiting, new Rectangle(12, 12, Width - 24, 50), Color.White, 10);
+                return;
+            }
             if (colors == null || Width < 200 || Height < 260) return;
             Graphics drawing = e.Graphics;
             bool android = device == "android";
@@ -872,7 +1119,10 @@ namespace DesignEditor
                 Fill(drawing, current, colors["primary"]);
                 Say(drawing, "Übersicht", new Rectangle(current.X + 5, current.Y, current.Width - 8, current.Height),
                     colors["onPrimary"], 9);
-                Say(drawing, "Sammlung", new Rectangle(side.X + 13, side.Y + 55, side.Width - 15, 30), colors["onNavigationBar"], 9);
+                var inactive = new Rectangle(side.X + 8, side.Y + 53, side.Width - 16, 34);
+                Fill(drawing, inactive, colors["inactiveTab"]);
+                Say(drawing, "Sammlung", new Rectangle(inactive.X + 5, inactive.Y, inactive.Width - 8, inactive.Height),
+                    colors["onInactiveTab"], 9);
             }
             var body = new Rectangle(window.X + navigation + 13, title.Bottom + 13,
                 width - navigation - 26, window.Bottom - title.Bottom - (android ? 85 : 46));
@@ -902,8 +1152,15 @@ namespace DesignEditor
             if (android)
             {
                 Fill(drawing, new Rectangle(window.X, window.Bottom - 54, width, 53), colors["navigationBar"]);
-                Say(drawing, "Übersicht      Sammlung      Einstellungen",
-                    new Rectangle(window.X + 12, window.Bottom - 50, width - 24, 26), colors["onNavigationBar"], 9);
+                int tabWidth = (width - 16) / 3;
+                var currentTab = new Rectangle(window.X + 8, window.Bottom - 50, tabWidth, 26);
+                var inactiveTabs = new Rectangle(currentTab.Right, currentTab.Y, tabWidth * 2, 26);
+                Fill(drawing, currentTab, colors["primary"]);
+                Fill(drawing, inactiveTabs, colors["inactiveTab"]);
+                Say(drawing, "Übersicht", new Rectangle(currentTab.X + 4, currentTab.Y, tabWidth - 8, 26),
+                    colors["onPrimary"], 9);
+                Say(drawing, "Sammlung     Einstellungen", new Rectangle(inactiveTabs.X + 5, inactiveTabs.Y, inactiveTabs.Width - 10, 26),
+                    colors["onInactiveTab"], 9);
                 Fill(drawing, new Rectangle(window.X + width / 2 - 30, window.Bottom - 12, 60, 4), colors["onNavigationBar"]);
             }
             else

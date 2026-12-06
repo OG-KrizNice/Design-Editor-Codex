@@ -2,7 +2,9 @@
   "use strict";
 
   const legacyKeys = ["background", "surface", "raised", "line", "primary", "text", "muted", "focus", "error"];
-  const keys = [...legacyKeys, "onPrimary", "statusBar", "onStatusBar", "navigationBar", "onNavigationBar"];
+  const requiredKeys = [...legacyKeys, "onPrimary", "statusBar", "onStatusBar", "navigationBar", "onNavigationBar"];
+  const tabKeys = { inactiveTab: "navigationBar", onInactiveTab: "onNavigationBar" };
+  const keys = [...requiredKeys, ...Object.keys(tabKeys)];
   const modes = ["light", "dark", "system"];
   const defaults = {
     light: {
@@ -23,7 +25,7 @@
     return {
       version: 1,
       mode: "system",
-      palettes: { light: { ...defaults.light }, dark: { ...defaults.dark } }
+      palettes: { light: withTabColors({ ...defaults.light }), dark: withTabColors({ ...defaults.dark }) }
     };
   }
 
@@ -43,6 +45,7 @@
       onStatusBar: colors.onStatusBar ?? colors.text ?? palette.text,
       onNavigationBar: colors.onNavigationBar ?? colors.text ?? palette.text
     });
+    for (const [key, fallback] of Object.entries(tabKeys)) palette[key] = colors[key] ?? palette[fallback];
     if (gradient) {
       const [first, middle, last, position, angle = 115] = gradient;
       theme.gradients ??= {};
@@ -61,11 +64,13 @@
     setPresetPalette(radwetter, "light", {
       background: "#f6f7f1", surface: "#ffffff", raised: "#edf1e8", line: "#dce1d7",
       primary: "#234d38", text: "#203e30", muted: "#586b5c", focus: "#baa022",
-      statusBar: "#193e30", navigationBar: "#193e30", onStatusBar: "#ffffff", onNavigationBar: "#ffffff"
+      statusBar: "#193e30", navigationBar: "#193e30", onStatusBar: "#ffffff", onNavigationBar: "#ffffff",
+      inactiveTab: "#dce1d7", onInactiveTab: "#8d9d7d"
     }, ["#133328", "#285441", "#4b603b", 62, 112]);
     setPresetPalette(radwetter, "dark", {
       background: "#101a16", surface: "#192823", raised: "#23362e", line: "#3a5146",
-      primary: "#355d4a", text: "#e7f2eb", muted: "#b2c7ba", statusBar: "#10241b", navigationBar: "#10241b"
+      primary: "#355d4a", text: "#e7f2eb", muted: "#b2c7ba", statusBar: "#10241b", navigationBar: "#10241b",
+      inactiveTab: "transparent"
     }, ["#10241b", "#204737", "#3c5033", 65, 112]);
     const assistant = preset("Sprachassistent", "system");
     setPresetPalette(assistant, "light", {
@@ -145,6 +150,14 @@
     return colors;
   }
 
+  function withTabColors(palette, input = {}) {
+    for (const [key, fallback] of Object.entries(tabKeys)) {
+      palette[key] = key === "inactiveTab" && input[key] === "transparent" ? "transparent"
+        : Object.hasOwn(input, key) ? readColors(input, [key], true)[key] : palette[fallback];
+    }
+    return palette;
+  }
+
   function readGradients(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Ungültige Verläufe.");
     const result = {};
@@ -179,19 +192,21 @@
         version: 1,
         mode: value.mode,
         palettes: {
-          light: readColors(value.palettes?.light, keys, true),
-          dark: readColors(value.palettes?.dark, keys, true)
+          light: withTabColors(readColors(value.palettes?.light, requiredKeys, true), value.palettes.light),
+          dark: withTabColors(readColors(value.palettes?.dark, requiredKeys, true), value.palettes.dark)
         }
       };
       if (typeof value.name === "string" && value.name.trim()) theme.name = value.name.trim().slice(0, 60);
+      if (theme.name === "Radwetter" && !Object.hasOwn(value.palettes.dark, "inactiveTab"))
+        theme.palettes.dark.inactiveTab = "transparent";
       if (Object.hasOwn(value, "gradients")) theme.gradients = readGradients(value.gradients);
       return theme;
     }
     if (!Object.hasOwn(defaults, targetPalette)) throw new Error("Die Zielpalette ist ungültig.");
     const colors = readColors(value?.EigeneFarben ?? value, legacyKeys);
     const palette = { ...colors };
-    if (colors.surface) palette.statusBar = palette.navigationBar = colors.surface;
-    if (colors.text) palette.onStatusBar = palette.onNavigationBar = colors.text;
+    if (colors.surface) palette.statusBar = palette.navigationBar = palette.inactiveTab = colors.surface;
+    if (colors.text) palette.onStatusBar = palette.onNavigationBar = palette.onInactiveTab = colors.text;
     return { targetPalette, palette };
   }
 
@@ -213,7 +228,12 @@
   }
 
   function exportTheme(theme, resolvedMode) {
-    return { ...theme, ...legacyPalette(theme, resolvedMode) };
+    const palettes = Object.fromEntries(Object.entries(theme.palettes).map(([mode, original]) => {
+      const palette = { ...original };
+      if (palette.inactiveTab === "transparent") delete palette.inactiveTab;
+      return [mode, palette];
+    }));
+    return { ...theme, palettes, ...legacyPalette(theme, resolvedMode) };
   }
 
   function contrast(first, second) {

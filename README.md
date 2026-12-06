@@ -42,6 +42,10 @@ The editor runs locally with a German interface. It stores the library in `%LOCA
 
 ## Build und Format / Build and format
 
+Seit **1.3.2** rendert **App-Vorschau** die eingebundenen Original-Oberflächen von Radwetter, Weltblick und Mein Kartenarchiv mit lokalen Beispieldaten. **Android** zeigt das schmale Web-Layout. **Automatisch** wählt die App zur Theme-Vorlage. Über **Farbkachel → Bildschirmpipette** übernimmst du Farben vom Desktop oder aus anderen Fenstern. Die Radwetter-Vorlage enthält die aktuellen Farben für inaktive Tabs.
+
+In **1.3.2**, **App-Vorschau** renders the bundled Radwetter, Weltblick, and Mein Kartenarchiv interfaces with local sample data. **Android** selects a narrow web viewport. **Automatisch** follows the selected preset. Open a color swatch and choose **Bildschirmpipette** to pick a color from the desktop or another window. The Radwetter preset includes the current inactive tab colors.
+
 Windows PowerShell and Node.js are used to build the executable with the Windows .NET Framework compiler.
 
 ```powershell
@@ -49,6 +53,8 @@ Windows PowerShell and Node.js are used to build the executable with the Windows
 ```
 
 The build produces `Release/Design-Editor.exe`. Run `node --test theme.test.js` for JSON compatibility tests. To build and run the Windows UI test with an isolated theme library, use a fresh output directory for the test data.
+
+The app-preview resources are bundled from adjacent Radwetter and Weltblick-Codex source folders and, when available, the built Mein-Kartenarchiv-Codex web output. Use `-PreviewProjects` to specify another parent folder.
 
 ```powershell
 ./Build-Design-Editor.ps1 -Verify

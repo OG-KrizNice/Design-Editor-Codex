@@ -45,6 +45,11 @@ namespace DesignEditor
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args.Length == 2 && args[0] == "--app-preview")
+            {
+                VerifyAppPreview(args[1]);
+                return;
+            }
             if (args.Length == 2 && args[0] == "--website")
             {
                 VerifyWebsite(args[1]);
@@ -79,6 +84,7 @@ namespace DesignEditor
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            VerifyScreenPicker();
             using (var form = new EditorForm(libraryPath))
             {
                 form.StartPosition = FormStartPosition.Manual;
@@ -94,6 +100,8 @@ namespace DesignEditor
                 angle.Value = 240;
                 Descendants(form).OfType<Button>().Single(button => button.Text == "+ Farbstopp").PerformClick();
                 ControlNamed<TextBox>(form, "Hex-Hintergrund").Text = "#2D3142";
+                ControlNamed<TextBox>(form, "Hex-Inaktive Tab-Fläche").Text = "#16384a";
+                ControlNamed<TextBox>(form, "Hex-Inaktiver Tab-Text").Text = "#fee5bf";
                 ControlNamed<TextBox>(form, "Hex-Verlaufsfarbe 2").Text = "B48572";
                 ControlNamed<TextBox>(form, "Hex-Hintergrund").Text = "#XX3142";
                 Capture(form, Path.Combine(directory, "01-verlauf.png"));
@@ -109,6 +117,9 @@ namespace DesignEditor
                 Require(ThemeDocument.ColorHex(roundTrip.Colors["dark"]["background"]) == "#2d3142" &&
                     ThemeDocument.ColorHex(roundTrip.Gradients["dark"].Stops[1].Color) == "#b48572",
                     "Manuelle Hexwerte wurden nicht angewendet oder eine ungültige Eingabe hat die Palette überschrieben.");
+                Require(ThemeDocument.ColorHex(roundTrip.Colors["dark"]["inactiveTab"]) == "#16384a" &&
+                    ThemeDocument.ColorHex(roundTrip.Colors["dark"]["onInactiveTab"]) == "#fee5bf",
+                    "Die Farben inaktiver Tabs fehlen im JSON-Export.");
                 Require(File.ReadAllText(exported).Contains("\"statusBar\""), "Statusleistenfarben fehlen.");
                 form.ImportFile(exported);
                 ControlNamed<Button>(form, "Ausgewähltes Theme entfernen").PerformClick();
@@ -124,6 +135,78 @@ namespace DesignEditor
             Console.WriteLine("OK: Vorlagen, Legacy-Import, Modus, Verlauf, Export, App-Neustart und native Vorschau.");
             VerifyPaletteReset(directory, presets);
             VerifyPresetUpgrade(presets);
+            if (AppPreview.Available) VerifyAppPreviewSelection(directory);
+        }
+
+        private static void VerifyScreenPicker()
+        {
+            using (var pixels = new Bitmap(100, 100))
+            using (var picker = new ScreenColorPicker(new Rectangle(-250, -50, 100, 100), pixels))
+            {
+                pixels.SetPixel(23, 41, Color.FromArgb(43, 107, 90));
+                var click = typeof(ScreenColorPicker).GetMethod("OnMouseClick",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                click.Invoke(picker, new object[] { new MouseEventArgs(MouseButtons.Left, 1, 23, 41, 0) });
+                Require(picker.DialogResult == DialogResult.OK && ThemeDocument.ColorHex(picker.SelectedColor) == "#2b6b5a",
+                    "Die Pipette muss den genauen Bildpunkt übernehmen.");
+                click.Invoke(picker, new object[] { new MouseEventArgs(MouseButtons.Right, 1, 23, 41, 0) });
+                Require(picker.DialogResult == DialogResult.Cancel, "Rechtsklick muss die Pipette abbrechen.");
+            }
+            Console.WriteLine("OK: Bildschirmpipette übernimmt den exakten Pixel und unterstützt Abbrechen.");
+        }
+
+        private static void VerifyAppPreviewSelection(string directory)
+        {
+            using (var form = new EditorForm(Path.Combine(directory, "preview-selection.json")))
+            {
+                form.StartPosition = FormStartPosition.Manual;
+                form.Location = new Point(-16000, -16000);
+                form.Show();
+                Application.DoEvents();
+                var library = ControlNamed<ListBox>(form, "Meine Themes");
+                library.SelectedIndex = library.Items.IndexOf("Radwetter");
+                var image = Descendants(form).OfType<PreviewSurface>().Single();
+                var elapsed = Stopwatch.StartNew();
+                while (!image.HasActualPreview && elapsed.Elapsed < TimeSpan.FromSeconds(18))
+                {
+                    Application.DoEvents();
+                    Thread.Sleep(35);
+                }
+                Require(image.HasActualPreview, "Die automatische Vorschau hat Radwetter im Editor nicht angezeigt.");
+                Capture(form, Path.Combine(directory, "editor-radwetter.png"));
+                form.Close();
+            }
+            Console.WriteLine("OK: Radwetter wird bei der Theme-Auswahl automatisch im Editor angezeigt.");
+        }
+
+        private static void VerifyAppPreview(string directory)
+        {
+            Directory.CreateDirectory(directory);
+            var presets = ThemeDocument.LoadPresets();
+            var rad = presets.First(theme => theme.Name == "Radwetter");
+            var welt = presets.First(theme => theme.Name == "Weltblick");
+            using (var limit = new CancellationTokenSource(30000))
+            using (var preview = new AppPreview())
+            {
+                using (var first = preview.RenderAsync("radwetter", "light", rad.Export("light"), false, limit.Token).GetAwaiter().GetResult())
+                {
+                    Require(first.Width == 1000 && first.Height == 680, "Desktop-Viewport für Radwetter fehlt.");
+                    first.Save(Path.Combine(directory, "radwetter.png"), ImageFormat.Png);
+                    rad.Colors["light"]["background"] = Color.Magenta;
+                    using (var changed = preview.RenderAsync("radwetter", "light", rad.Export("light"), false, limit.Token).GetAwaiter().GetResult())
+                        Require(changed.GetPixel(2, 410).R > 235 && changed.GetPixel(2, 410).G < 30,
+                            "Die Live-Änderung ist im tatsächlichen Radwetter-Hintergrund nicht sichtbar.");
+                }
+                using (var second = preview.RenderAsync("weltblick", "dark", welt.Export("dark"), true, limit.Token).GetAwaiter().GetResult())
+                {
+                    Require(second.Width == 420 && second.Height == 730, "Schmaler Weltblick-Viewport fehlt.");
+                    second.Save(Path.Combine(directory, "weltblick.png"), ImageFormat.Png);
+                }
+                if (AppPreview.Includes("kartenarchiv"))
+                    using (var map = preview.RenderAsync("kartenarchiv", "dark", presets[0].Export("dark"), false, limit.Token).GetAwaiter().GetResult())
+                        map.Save(Path.Combine(directory, "kartenarchiv.png"), ImageFormat.Png);
+            }
+            Console.WriteLine("OK: Tatsächliche Radwetter-Oberfläche, Live-Änderung und schmale Weltblick-Ansicht.");
         }
 
         private static void VerifyPresetUpgrade(List<ThemeDocument> presets)
